@@ -98,6 +98,8 @@ class Incident(models.Model):
     category = models.CharField(_("категория"), max_length=16, choices=Category.choices)
     priority = models.CharField(_("приоритет"), max_length=10, choices=Priority.choices)
     status = models.CharField(_("статус"), max_length=12, choices=Status.choices, default=Status.NEW)
+    ai_priority = models.CharField(_("оценка ИИ"), max_length=10, choices=Priority.choices, blank=True, editable=False)
+    ai_reason = models.CharField(max_length=200, blank=True, editable=False)
     source = models.CharField(_("источник"), max_length=10, choices=Source.choices, default=Source.QR)
 
     zone = models.ForeignKey(

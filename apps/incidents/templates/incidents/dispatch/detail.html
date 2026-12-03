@@ -21,6 +21,9 @@
           {% if incident.location_note and incident.zone %}<p class="text-sm text-slate-500">{% translate "Уточнение" %}: {{ incident.location_note }}</p>{% endif %}
         </div>
       </div>
+      {% if incident.ai_priority %}
+      <p class="mt-4 rounded bg-brand-50 px-3 py-2 text-sm text-brand-700"><span class="font-semibold">{% translate "Оценка ИИ" %}: {{ incident.get_ai_priority_display }}.</span> {{ incident.ai_reason }}</p>
+      {% endif %}
       {% if incident.is_overdue %}
       <p class="mt-4 flex items-center gap-2 rounded bg-warn-100 px-3 py-2 text-sm font-semibold text-warn-700">{% icon "clock" "w-4 h-4" %}{% translate "Обращение не принято дольше 2 минут. Назначьте другого сотрудника или примите сами." %}</p>
       {% endif %}

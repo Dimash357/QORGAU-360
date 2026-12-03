@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 from apps.accounts.models import RESPONDER_ROLES, Role
 from apps.core.audit import log_action
 
-from . import policies
+from . import ai, policies
 from .models import (
     ACTIVE_STATUSES,
     DEFAULT_PRIORITY,
@@ -110,6 +110,7 @@ def create_incident(
     from apps.notifications.services import notify_new_incident
 
     transaction.on_commit(lambda: notify_new_incident(incident.pk))
+    ai.schedule(incident)
     return CreatedIncident(incident=incident, tracking_token=tracking_token)
 
 

@@ -9,6 +9,7 @@ Campus structure and QR tokens survive --reset, so printed demo QR codes keep wo
 import os
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.db.models import Q
@@ -122,6 +123,7 @@ class Command(BaseCommand):
         parser.add_argument("--reset", action="store_true", help="Delete incidents and emergency data, then recreate demo incidents.")
 
     def handle(self, *args, reset=False, **options):
+        settings.AI_PRIORITY = False
         password = os.environ.get("DEMO_PASSWORD", "qorgau-demo")
         with transaction.atomic():
             building = self._campus()

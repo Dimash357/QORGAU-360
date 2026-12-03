@@ -181,6 +181,13 @@ POLICE_ACK_DEADLINE_SECONDS = int(os.environ.get("POLICE_ACK_DEADLINE_SECONDS", 
 # Robot dispatch is a simulator: seconds until a sent robot counts as arrived.
 ROBOT_SIM_TRAVEL_SECONDS = int(os.environ.get("ROBOT_SIM_TRAVEL_SECONDS", "30"))
 
+# Priority suggestion by a local Ollama model. Keep the URL local: descriptions are sent to it.
+AI_PRIORITY = env_bool("AI_PRIORITY", True) and not TESTING
+AI_ASYNC = True
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen3.5:9b")
+OLLAMA_TIMEOUT = 60
+
 # Telegram notifications (optional)
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_TIMEOUT = 5

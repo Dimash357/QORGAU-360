@@ -6,6 +6,7 @@
       <div class="flex items-center gap-2">
         <a href="{% url 'incidents:detail' incident.code %}" class="font-semibold tracking-wide after:absolute after:inset-0 hover:underline">{{ incident.code }}</a>
         <span class="prio prio-{{ incident.priority }}">{{ incident.get_priority_display }}</span>
+        {% if incident.ai_priority %}<span class="text-xs font-semibold text-brand-700" title="{{ incident.ai_reason }}">{% translate "ИИ" %}</span>{% endif %}
         <time class="ml-auto text-xs text-slate-500 whitespace-nowrap" datetime="{{ incident.created_at|date:'c' }}" title="{{ incident.created_at|date:'d.m.Y H:i' }}">{{ incident.created_at|ago }}</time>
       </div>
       <p class="mt-0.5 text-sm font-medium truncate">{{ incident.get_category_display }}</p>
