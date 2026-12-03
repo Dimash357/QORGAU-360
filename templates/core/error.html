@@ -1,0 +1,19 @@
+{% extends "layouts/public.html" %}
+{% load i18n ui %}
+{% block title %}{{ code }} · QORGAU 360{% endblock %}
+{% block content %}
+<div class="panel p-6">
+  <p class="text-sm font-semibold text-slate-500">{% translate "Ошибка" %} {{ code }}</p>
+  {% if code == 403 %}
+    <h1 class="mt-2 text-xl">{% translate "Нет доступа к этой странице" %}</h1>
+    <p class="mt-2 text-sm text-slate-600">{% translate "Ваша роль не позволяет открыть этот раздел. Если доступ нужен по работе, обратитесь к администратору." %}</p>
+  {% else %}
+    <h1 class="mt-2 text-xl">{% translate "Страница не найдена" %}</h1>
+    <p class="mt-2 text-sm text-slate-600">{% translate "Ссылка устарела или в ней ошибка. Проверьте адрес или начните с главной страницы." %}</p>
+  {% endif %}
+  <div class="mt-5 flex flex-wrap gap-2">
+    <a href="{% url 'home' %}" class="btn btn-outline">{% icon "house" %}{% translate "На главную" %}</a>
+    <a href="{% url 'incidents:report_manual' %}" class="btn btn-danger">{% icon "siren" %}{% translate "Сообщить о проблеме" %}</a>
+  </div>
+</div>
+{% endblock %}

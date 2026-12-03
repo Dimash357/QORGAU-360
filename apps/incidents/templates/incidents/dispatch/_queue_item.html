@@ -1,0 +1,20 @@
+{% load i18n ui %}
+<article class="relative border-b border-slate-100 px-4 py-3 hover:bg-slate-50 transition-colors {% if incident.is_overdue %}bg-warn-50/60{% endif %}">
+  <div class="flex items-start gap-3">
+    <span class="cat-icon cat-{{ incident.category }} w-9 h-9 mt-0.5">{% icon incident.icon "w-[18px] h-[18px]" %}</span>
+    <div class="min-w-0 flex-1">
+      <div class="flex items-center gap-2">
+        <a href="{% url 'incidents:detail' incident.code %}" class="font-semibold tracking-wide after:absolute after:inset-0 hover:underline">{{ incident.code }}</a>
+        <span class="prio prio-{{ incident.priority }}">{{ incident.get_priority_display }}</span>
+        <time class="ml-auto text-xs text-slate-500 whitespace-nowrap" datetime="{{ incident.created_at|date:'c' }}" title="{{ incident.created_at|date:'d.m.Y H:i' }}">{{ incident.created_at|ago }}</time>
+      </div>
+      <p class="mt-0.5 text-sm font-medium truncate">{{ incident.get_category_display }}</p>
+      <p class="text-sm text-slate-500 truncate">{% if incident.zone %}{{ incident.zone.floor.label }} · {{ incident.zone.name }}{% else %}{{ incident.location_label }}{% endif %}</p>
+      <div class="mt-2 flex flex-wrap items-center gap-2">
+        <span class="badge badge-{{ incident.status }}">{{ incident.get_status_display }}</span>
+        {% if incident.assigned_to %}<span class="text-xs text-slate-500 truncate">{% icon "user-check" "w-3.5 h-3.5 inline -mt-0.5" %} {{ incident.assigned_to }}</span>{% endif %}
+        {% if incident.is_overdue %}<span class="inline-flex items-center gap-1 text-xs font-semibold text-warn-700">{% icon "clock" "w-3.5 h-3.5" %}{% translate "Ждёт" %} {{ incident.created_at|ago }}</span>{% endif %}
+      </div>
+    </div>
+  </div>
+</article>

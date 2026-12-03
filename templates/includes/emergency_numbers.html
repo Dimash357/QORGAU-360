@@ -1,0 +1,19 @@
+{% load i18n ui %}
+<section aria-labelledby="sos-numbers" class="{{ extra_class }}">
+  <h2 id="sos-numbers" class="text-sm font-semibold text-navy">{% translate "Экстренные службы Казахстана" %}</h2>
+  <p class="text-xs text-slate-500 mt-0.5">{% translate "Звонок с телефона напрямую. Наша система не передаёт обращения в эти службы." %}</p>
+  <div class="grid grid-cols-4 gap-2 mt-3">
+    <a href="tel:112" class="flex flex-col items-center justify-center rounded-lg bg-alert text-white h-16 hover:bg-alert-700 transition-colors">
+      <span class="text-lg font-bold leading-none">112</span><span class="text-[11px] mt-1 opacity-90">{% translate "Единая" %}</span>
+    </a>
+    <a href="tel:101" class="flex flex-col items-center justify-center rounded-lg border border-slate-200 bg-white h-16 hover:border-slate-400 transition-colors">
+      <span class="text-lg font-bold leading-none">101</span><span class="text-[11px] mt-1 text-slate-500">{% translate "Пожарная" %}</span>
+    </a>
+    <a href="tel:102" class="flex flex-col items-center justify-center rounded-lg border border-slate-200 bg-white h-16 hover:border-slate-400 transition-colors">
+      <span class="text-lg font-bold leading-none">102</span><span class="text-[11px] mt-1 text-slate-500">{% translate "Полиция" %}</span>
+    </a>
+    <a href="tel:103" class="flex flex-col items-center justify-center rounded-lg border border-slate-200 bg-white h-16 hover:border-slate-400 transition-colors">
+      <span class="text-lg font-bold leading-none">103</span><span class="text-[11px] mt-1 text-slate-500">{% translate "Скорая" %}</span>
+    </a>
+  </div>
+</section>

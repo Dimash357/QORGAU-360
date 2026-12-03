@@ -1,0 +1,12 @@
+{% load ui %}
+{% if messages %}
+<div class="fixed z-50 top-4 inset-x-4 sm:left-auto sm:right-4 sm:w-96 flex flex-col gap-2" role="status" aria-live="polite" data-toasts>
+  {% for message in messages %}
+  <div class="toast toast-{% if message.level_tag == 'error' %}error{% elif message.level_tag == 'success' %}success{% else %}info{% endif %}" data-toast>
+    {% if message.level_tag == 'error' %}{% icon "circle-x" "mt-0.5" %}{% elif message.level_tag == 'success' %}{% icon "circle-check" "mt-0.5" %}{% else %}{% icon "info" "mt-0.5" %}{% endif %}
+    <p class="flex-1">{{ message }}</p>
+    <button type="button" class="text-slate-400 hover:text-navy" data-dismiss aria-label="Закрыть">{% icon "x" "w-4 h-4" %}</button>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

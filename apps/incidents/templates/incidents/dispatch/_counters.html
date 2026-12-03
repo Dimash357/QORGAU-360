@@ -1,0 +1,34 @@
+{% load i18n ui %}
+<section id="counters" {% if oob %}hx-swap-oob="true"{% endif %} class="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200" data-newest-new="{{ newest_new.pk|default:0 }}" data-newest-label="{% if newest_new %}{{ newest_new.code }} · {{ newest_new.get_category_display }} · {{ newest_new.location_label }}{% endif %}" data-new-count="{{ counts.new }}" aria-label="{% translate 'Сводка' %}">
+  <div class="bg-white px-5 py-3">
+    <p class="text-2xl font-bold leading-none">{{ counts.active }}</p>
+    <p class="mt-1.5 text-xs text-slate-500">{% translate "Активных инцидентов" %}</p>
+  </div>
+  <div class="bg-white px-5 py-3">
+    <p class="text-2xl font-bold leading-none {% if counts.new %}text-alert{% endif %}">{{ counts.new }}</p>
+    <p class="mt-1.5 text-xs text-slate-500">{% translate "Новые" %}</p>
+  </div>
+  <div class="bg-white px-5 py-3">
+    <p class="text-2xl font-bold leading-none">{{ counts.in_progress }}</p>
+    <p class="mt-1.5 text-xs text-slate-500">{% translate "В работе" %}</p>
+  </div>
+  <div class="bg-white px-5 py-3">
+    <p class="text-2xl font-bold leading-none">{{ counts.closed_today }}</p>
+    <p class="mt-1.5 text-xs text-slate-500">{% translate "Завершено сегодня" %}</p>
+  </div>
+  {% if emergency %}
+  <a href="{% url 'emergency:control' %}" class="bg-white px-5 py-3 hover:bg-slate-50">
+    <p class="text-2xl font-bold leading-none text-safe">{{ emergency.safe_count }}</p>
+    <p class="mt-1.5 text-xs text-slate-500">{% translate "Отметились «в безопасности»" %}</p>
+  </a>
+  <a href="{% url 'emergency:control' %}" class="bg-white px-5 py-3 hover:bg-slate-50">
+    <p class="text-2xl font-bold leading-none {% if emergency.need_help_count %}text-alert{% endif %}">{{ emergency.need_help_count }}</p>
+    <p class="mt-1.5 text-xs text-slate-500">{% translate "Нужна помощь" %}</p>
+  </a>
+  {% endif %}
+  {% if overdue_count %}
+  <div class="col-span-2 flex items-center bg-white px-5 py-3">
+    <span class="inline-flex items-center gap-2 rounded bg-warn-100 px-3 h-8 text-sm font-semibold text-warn-700">{% icon "clock" "w-4 h-4" %}{% blocktranslate count n=overdue_count %}{{ n }} обращение ждёт дольше 2 минут{% plural %}{{ n }} обращения ждут дольше 2 минут{% endblocktranslate %}</span>
+  </div>
+  {% endif %}
+</section>

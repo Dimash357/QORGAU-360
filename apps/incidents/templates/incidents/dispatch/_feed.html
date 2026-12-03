@@ -1,0 +1,4 @@
+{% comment %}Polling response: out-of-band fragments replace their counterparts on the dashboard.{% endcomment %}
+{% include "incidents/dispatch/_counters.html" with oob=True %}
+{% include "incidents/dispatch/_map_area.html" with oob=True %}
+{% include "incidents/dispatch/_queue.html" with oob=True %}

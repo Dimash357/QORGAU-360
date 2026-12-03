@@ -1,0 +1,6 @@
+Django>=5.2,<5.3
+qrcode[pil]>=8.0,<9
+python-dotenv>=1.0,<2
+whitenoise>=6.7,<7
+# PostgreSQL (optional): uncomment and set DATABASE_URL=postgres://...
+# psycopg[binary]>=3.2,<4

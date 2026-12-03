@@ -1,0 +1,69 @@
+{% extends "layouts/staff.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Диспетчерская" %} · QORGAU 360{% endblock %}
+{% block header %}
+<div class="flex items-center gap-3">
+  <h1 class="text-lg truncate">{% translate "Диспетчерская" %}</h1>
+  <span class="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-500" data-connection-ok>
+    <span class="relative flex w-2 h-2"><span class="absolute inline-flex h-full w-full rounded-full bg-safe opacity-60 motion-safe:animate-ping"></span><span class="relative inline-flex w-2 h-2 rounded-full bg-safe"></span></span>
+    {% translate "онлайн, обновление каждые 5 с" %}
+  </span>
+  <span class="inline-flex items-center gap-1.5 rounded bg-alert-50 px-2 h-7 text-xs font-semibold text-alert-700" data-connection-lost hidden role="alert">
+    {% icon "circle-x" "w-4 h-4" %}{% translate "Нет связи с сервером, данные могут быть устаревшими" %}
+  </span>
+  <button type="button" class="btn btn-sm btn-ghost ml-auto" data-sound-toggle aria-pressed="false" title="{% translate 'Звуковой сигнал о новых обращениях' %}">
+    <span data-sound-off>{% icon "volume-x" %}</span><span data-sound-on hidden>{% icon "volume-2" %}</span>
+    <span class="hidden lg:inline">{% translate "Звук" %}</span>
+  </button>
+</div>
+{% endblock %}
+{% block content %}
+<div hx-get="{% url 'incidents:feed' %}" hx-trigger="every 5s" hx-include="#filters" hx-swap="none" data-feed-poller></div>
+
+{% include "incidents/dispatch/_counters.html" %}
+
+<div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+  <section class="panel min-w-0" aria-labelledby="map-title">
+    <div class="panel-head">
+      <h2 id="map-title" class="panel-title">{% translate "Карта корпуса" %}</h2>
+      <span class="text-xs text-slate-500">{% translate "Демонстрационный план" %}</span>
+    </div>
+    {% include "incidents/dispatch/_map_area.html" %}
+    <div id="map-card" class="border-t border-slate-200 empty:hidden" aria-live="polite"></div>
+    <div class="px-4 py-3 border-t border-slate-200">{% include "campus/_map_legend.html" %}</div>
+  </section>
+
+  <section class="panel flex flex-col min-w-0 xl:max-h-[calc(100vh-150px)]" aria-labelledby="queue-title">
+    <div class="p-3 border-b border-slate-200 space-y-2">
+      <h2 id="queue-title" class="sr-only">{% translate "Очередь обращений" %}</h2>
+      <form id="filters" class="space-y-2" hx-get="{% url 'incidents:feed' %}" hx-trigger="change, input from:#q delay:300ms, submit" hx-swap="none" role="search">
+        <input type="hidden" name="floor" value="{{ floor_map.floor.pk|default:'' }}" data-floor-input>
+        <div class="segmented w-full overflow-x-auto" role="radiogroup" aria-label="{% translate 'Статус' %}">
+          {% for value, label in view_choices %}
+          <label class="flex-1 justify-center !px-0"><input type="radio" name="view" value="{{ value }}" class="sr-only" {% if filters.view == value %}checked{% endif %}><span class="px-2 h-7 inline-flex items-center rounded-[4px] w-full justify-center whitespace-nowrap text-[13px]">{{ label }}</span></label>
+          {% endfor %}
+        </div>
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400">{% icon "search" "w-4 h-4" %}</span>
+            <input id="q" type="search" name="q" value="{{ filters.q }}" class="field h-9 pl-8 text-sm" placeholder="{% translate 'Номер, зона, описание' %}" aria-label="{% translate 'Поиск' %}">
+          </div>
+          <select name="category" class="field h-9 w-40 text-sm" aria-label="{% translate 'Категория' %}">
+            <option value="">{% translate "Все категории" %}</option>
+            {% for value, label in category_choices %}<option value="{{ value }}" {% if filters.category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+      </form>
+    </div>
+    {% include "incidents/dispatch/_queue.html" %}
+  </section>
+</div>
+
+<div class="fixed bottom-20 md:bottom-6 right-4 z-50 w-80 max-w-[calc(100vw-2rem)]" data-new-alert hidden role="alert">
+  <div class="rounded-lg bg-alert text-white p-4 flex items-start gap-3">
+    {% icon "siren" "mt-0.5" %}
+    <div class="flex-1 text-sm"><p class="font-semibold">{% translate "Новое обращение" %}</p><p class="opacity-90" data-new-alert-text></p></div>
+    <button type="button" class="text-white/80 hover:text-white" data-dismiss-alert aria-label="{% translate 'Закрыть' %}">{% icon "x" "w-4 h-4" %}</button>
+  </div>
+</div>
+{% endblock %}

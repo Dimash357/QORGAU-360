@@ -1,0 +1,26 @@
+{% load i18n ui %}
+<div class="p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+  <div class="flex items-start gap-3 min-w-0 flex-1">
+    <span class="cat-icon cat-{{ incident.category }} w-10 h-10">{% icon incident.icon %}</span>
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-semibold tracking-wide">{{ incident.code }}</span>
+        <span class="prio prio-{{ incident.priority }}">{{ incident.get_priority_display }}</span>
+        <span class="badge badge-{{ incident.status }}">{{ incident.get_status_display }}</span>
+      </div>
+      <p class="mt-1 text-sm font-medium">{{ incident.get_category_display }} · {{ incident.location_label }}</p>
+      <p class="text-sm text-slate-500">{% translate "Поступило" %} {{ incident.created_at|date:"H:i" }} ({{ incident.created_at|ago }}){% if incident.assigned_to %} · {{ incident.assigned_to }}{% endif %}</p>
+      {% if incident.description %}<p class="mt-1 text-sm text-slate-700 line-clamp-2">{{ incident.description }}</p>{% endif %}
+    </div>
+  </div>
+  <div class="flex gap-2 shrink-0">
+    {% if can_accept %}
+    <form method="post" action="{% url 'incidents:change_status' incident.code %}" data-busy-form>
+      {% csrf_token %}<input type="hidden" name="status" value="accepted"><input type="hidden" name="next" value="dashboard">
+      <button class="btn btn-primary">{% icon "check" %}{% translate "Принять" %}</button>
+    </form>
+    {% endif %}
+    <a href="{% url 'incidents:detail' incident.code %}" class="btn btn-outline">{% translate "Подробнее" %}</a>
+    <button type="button" class="btn btn-ghost px-2" data-clear-card aria-label="{% translate 'Закрыть' %}">{% icon "x" %}</button>
+  </div>
+</div>

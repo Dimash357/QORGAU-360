@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load i18n ui %}
+{% block title %}QR · {{ floor }}{% endblock %}
+{% block body_class %}bg-white{% endblock %}
+{% block body %}
+<div class="no-print border-b border-slate-200 px-6 py-3 flex items-center gap-3">
+  <a href="{% url 'campus:floor' floor.pk %}" class="btn btn-sm btn-ghost">{% icon "arrow-left" %}{% translate "Назад" %}</a>
+  <p class="text-sm text-slate-500">{% translate "Используйте печать браузера (Ctrl+P). Каждая наклейка ведёт на страницу обращения своей зоны." %}</p>
+</div>
+<main class="p-6 grid grid-cols-2 md:grid-cols-3 gap-6">
+  {% for qr in codes %}
+  <figure class="break-inside-avoid rounded-lg border-2 border-navy p-4 text-center">
+    {% include "includes/logo.html" with size="w-6 h-6" %}
+    <img src="{% url 'campus:qr_png' qr.pk %}" alt="" class="mx-auto mt-3 w-44 h-44">
+    <figcaption class="mt-2">
+      <p class="text-base font-bold">{% translate "Нужна помощь? Сканируйте" %}</p>
+      <p class="text-sm">{{ qr.zone.name }} · {{ floor.label }}</p>
+      <p class="mt-1 text-xs text-slate-500">{% translate "Угроза жизни — звоните 112" %}</p>
+    </figcaption>
+  </figure>
+  {% empty %}
+  <p class="text-slate-500">{% translate "На этом этаже нет активных QR-кодов." %}</p>
+  {% endfor %}
+</main>
+{% endblock %}

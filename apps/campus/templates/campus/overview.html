@@ -1,0 +1,48 @@
+{% extends "layouts/staff.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "QR-коды и зоны" %} · QORGAU 360{% endblock %}
+{% block header %}<h1 class="text-lg">{% translate "QR-коды и зоны" %}</h1>{% endblock %}
+{% block content %}
+<div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+  <section class="panel min-w-0">
+    <div class="panel-head"><h2 class="panel-title">{% translate "Этажи" %}</h2><span class="text-xs text-slate-500">QR → {{ request.scheme }}://{{ request.get_host }}</span></div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="text-left text-xs text-slate-500"><tr class="border-b border-slate-200">
+          <th class="px-4 py-2 font-medium">{% translate "Корпус" %}</th><th class="px-4 py-2 font-medium">{% translate "Этаж" %}</th>
+          <th class="px-4 py-2 font-medium text-right">{% translate "Зоны" %}</th><th class="px-4 py-2 font-medium text-right">{% translate "QR активных" %}</th><th></th>
+        </tr></thead>
+        <tbody>
+          {% for floor in floors %}
+          <tr class="border-b border-slate-100 hover:bg-slate-50">
+            <td class="px-4 py-3">{{ floor.building.name }}{% if floor.building.is_demo %} <span class="ml-1 rounded bg-warn-100 px-1.5 py-0.5 text-[11px] font-semibold text-warn-700">{% translate "демо" %}</span>{% endif %}</td>
+            <td class="px-4 py-3 font-medium">{{ floor.label }}</td>
+            <td class="px-4 py-3 text-right">{{ floor.zone_count }}</td>
+            <td class="px-4 py-3 text-right">{{ floor.qr_active }} / {{ floor.qr_total }}</td>
+            <td class="px-4 py-3 text-right"><a href="{% url 'campus:floor' floor.pk %}" class="btn btn-sm btn-outline">{% translate "Открыть" %}</a></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">{% translate "Добавьте корпус и этаж, чтобы разместить зоны и QR-коды." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <aside class="space-y-4">
+    <form method="post" class="panel p-4 space-y-3" data-busy-form>
+      {% csrf_token %}
+      <h2 class="panel-title">{% translate "Новый корпус" %}</h2>
+      {% for field in building_form %}{% include "campus/_form_field.html" %}{% endfor %}
+      <button name="add_building" value="1" class="btn btn-outline w-full">{% icon "building-2" %}{% translate "Добавить корпус" %}</button>
+    </form>
+    {% if buildings %}
+    <form method="post" class="panel p-4 space-y-3" data-busy-form>
+      {% csrf_token %}
+      <h2 class="panel-title">{% translate "Новый этаж" %}</h2>
+      {% for field in floor_form %}{% include "campus/_form_field.html" %}{% endfor %}
+      <button name="add_floor" value="1" class="btn btn-outline w-full">{% icon "layers" %}{% translate "Добавить этаж" %}</button>
+    </form>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

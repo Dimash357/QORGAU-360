@@ -1,0 +1,33 @@
+{% load i18n ui %}
+<section id="track-status" class="panel mt-5 p-5"
+  {% if incident.is_active %}hx-get="{{ status_url }}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}
+  aria-live="polite">
+  {% if incident.status == "cancelled" %}
+    <div class="flex items-start gap-3">
+      <span class="step-dot border-slate-400 bg-slate-400 text-white">{% icon "x" "w-3.5 h-3.5" %}</span>
+      <div>
+        <p class="font-semibold">{{ incident.reporter_status_label }}</p>
+        <p class="text-sm text-slate-500">{% translate "Дежурная служба закрыла обращение без выезда. Если помощь всё ещё нужна, отправьте новое обращение." %}</p>
+      </div>
+    </div>
+  {% else %}
+  <ol>
+    {% for step in steps %}
+    <li class="step {% if step.done %}step-done{% endif %} {% if step.current and incident.is_active %}step-current{% endif %}">
+      <span class="step-line"></span>
+      <span class="step-dot">{% if step.done %}{% icon "check" "w-3.5 h-3.5" %}{% endif %}</span>
+      <div class="-mt-0.5">
+        <p class="font-semibold {% if not step.done %}text-slate-400{% endif %}">{{ step.label }}</p>
+        {% if step.time %}<p class="text-sm text-slate-500">{{ step.time|date:"H:i" }}{% if step.status == "accepted" and incident.assigned_to %} · {{ incident.assigned_to.get_role_display }}{% endif %}</p>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  {% if incident.is_active %}
+  <p class="mt-4 flex items-center gap-2 text-xs text-slate-500">
+    <span class="relative flex w-2 h-2"><span class="absolute inline-flex h-full w-full rounded-full bg-safe opacity-60 motion-safe:animate-ping"></span><span class="relative inline-flex w-2 h-2 rounded-full bg-safe"></span></span>
+    {% translate "Статус обновляется автоматически" %}
+  </p>
+  {% endif %}
+</section>

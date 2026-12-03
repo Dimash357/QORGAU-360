@@ -1,0 +1,20 @@
+{% load i18n ui %}
+<div class="space-y-4">
+  <section class="panel p-4">
+    <h2 class="flex items-center gap-2 text-base">{% icon "activity" "text-alert" %}{% translate "Во время толчков" %}</h2>
+    <ul class="mt-2 space-y-1.5 text-sm text-slate-700 list-disc pl-5">
+      <li>{% translate "Не выбегайте из здания и не пользуйтесь лифтом." %}</li>
+      <li>{% translate "Пригнитесь, укройтесь под прочным столом и держитесь за него. Если стола нет — присядьте у внутренней несущей стены, закрыв голову руками." %}</li>
+      <li>{% translate "Держитесь дальше от окон, шкафов, стеллажей и светильников." %}</li>
+    </ul>
+  </section>
+  <section class="panel p-4">
+    <h2 class="flex items-center gap-2 text-base">{% icon "door-open" "text-safe" %}{% translate "Когда толчки прекратились" %}</h2>
+    <ul class="mt-2 space-y-1.5 text-sm text-slate-700 list-disc pl-5">
+      <li>{% translate "Выходите спокойно, по лестнице, следуя указаниям сотрудников и знакам эвакуационных выходов." %}</li>
+      <li>{% translate "Идите к точке сбора, держитесь дальше от зданий и линий электропередачи." %}</li>
+      <li>{% translate "Не возвращайтесь в здание, пока ответственные службы не разрешат." %}</li>
+    </ul>
+  </section>
+  <p class="text-xs text-slate-500">{% translate "Рекомендации основаны на общих правилах поведения при землетрясении. Следуйте указаниям сотрудников университета и официальным сообщениям МЧС РК." %}</p>
+</div>

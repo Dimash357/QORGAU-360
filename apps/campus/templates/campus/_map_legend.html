@@ -1,0 +1,12 @@
+{% load i18n %}
+<ul class="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-600">
+  <li class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-alert"></span>{% translate "Критический" %}</li>
+  <li class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-warn"></span>{% translate "Высокий" %}</li>
+  <li class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-brand"></span>{% translate "Обычный" %}</li>
+  <li class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-safe"></span>{% translate "Эвакуационный выход" %}</li>
+  <li class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm border border-dashed border-safe bg-safe-50"></span>{% translate "Безопасная зона" %}</li>
+  <li class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-alert-50 border border-red-300"></span>{% translate "Медпункт" %}</li>
+  <li class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-brand-50 border border-blue-300"></span>{% translate "Пост охраны" %}</li>
+  <li class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-navy"></span>{% translate "QR-код" %}</li>
+  <li class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm swatch-blocked"></span>{% translate "Проход недоступен" %}</li>
+</ul>

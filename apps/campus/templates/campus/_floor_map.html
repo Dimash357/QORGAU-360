@@ -1,0 +1,29 @@
+{% load i18n static %}
+{% comment %}
+SVG floor plan built from Zone records.
+Options: pin_target (element id for incident cards), zone_link_base (URL prefix for zone links).
+{% endcomment %}
+<div class="map">
+  <svg viewBox="{{ floor_map.viewbox }}" role="img" aria-label="{% blocktranslate with floor=floor_map.floor %}План: {{ floor }}{% endblocktranslate %}">
+    <defs>
+      <pattern id="stairs" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#F1F5F9"/><path d="M0 6h12" stroke="#CBD5E1" stroke-width="2"/></pattern>
+      <pattern id="blocked" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="#FEF2F2"/><rect width="6" height="14" fill="#FCA5A5"/></pattern>
+    </defs>
+    {% for mz in floor_map.zones %}
+    {% if zone_link_base %}<a href="{{ zone_link_base }}?zone={{ mz.zone.pk }}#zone-{{ mz.zone.pk }}" class="zone zone-{{ mz.zone.kind }}{% if mz.alert_level %} zone-alert-{{ mz.alert_level }}{% endif %}{% if mz.is_blocked %} zone-blocked{% endif %}{% if mz.is_selected %} zone-selected{% endif %}">{% else %}<g class="zone zone-{{ mz.zone.kind }}{% if mz.alert_level %} zone-alert-{{ mz.alert_level }}{% endif %}{% if mz.is_blocked %} zone-blocked{% endif %}{% if mz.is_selected %} zone-selected{% endif %}" data-zone="{{ mz.zone.pk }}">{% endif %}
+      <title>{{ mz.zone.name }} — {{ mz.zone.get_kind_display }}{% if mz.is_blocked %} · {% translate "проход недоступен" %}{% endif %}{% if mz.has_qr %} · {% translate "есть QR-код" %}{% endif %}</title>
+      <rect x="{{ mz.zone.x }}" y="{{ mz.zone.y }}" width="{{ mz.zone.width }}" height="{{ mz.zone.height }}" rx="3"/>
+      {% if mz.show_label %}<text x="{{ mz.label_x }}" y="{{ mz.label_y }}" text-anchor="{% if mz.label_left %}start{% else %}middle{% endif %}">{{ mz.label }}</text>{% endif %}
+      {% if mz.has_qr %}<g class="qr-mark" transform="translate({{ mz.qr_x }} {{ mz.qr_y }})"><rect width="14" height="14" rx="2"/><path d="M3 3h3v3H3zM8 3h3v3H8zM3 8h3v3H3zM8 8h1.5v1.5H8zM9.5 9.5H11V11H9.5z" fill="#fff"/></g>{% endif %}
+    {% if zone_link_base %}</a>{% else %}</g>{% endif %}
+    {% endfor %}
+    {% for pin in floor_map.pins %}
+    <g class="pin pin-{{ pin.incident.priority }}" {% if pin_target %}tabindex="0" role="button" hx-get="{% url 'incidents:card' pin.incident.code %}" hx-target="#{{ pin_target }}" hx-trigger="click"{% endif %} aria-label="{{ pin.incident.code }}: {{ pin.incident.get_category_display }}">
+      <title>{{ pin.incident.code }} · {{ pin.incident.get_category_display }} · {{ pin.incident.get_status_display }}</title>
+      {% if pin.incident.status == "new" %}<circle class="pulse" cx="{{ pin.x }}" cy="{{ pin.y }}" r="19"/>{% endif %}
+      <circle class="core" cx="{{ pin.x }}" cy="{{ pin.y }}" r="19"/>
+      <use href="{% static 'icons/sprite.svg' %}#i-{{ pin.incident.icon }}" x="{{ pin.x|add:'-10' }}" y="{{ pin.y|add:'-10' }}" width="20" height="20" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    {% endfor %}
+  </svg>
+</div>

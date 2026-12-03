@@ -1,0 +1,12 @@
+{% extends "layouts/public.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "QR-код недействителен" %} · QORGAU 360{% endblock %}
+{% block content %}
+<div class="panel p-5">
+  <span class="cat-icon cat-other w-10 h-10">{% icon "qr-code" %}</span>
+  <h1 class="mt-4 text-xl">{% translate "Этот QR-код больше не действует" %}</h1>
+  <p class="mt-2 text-sm text-slate-600">{% translate "Код отключён или не зарегистрирован. Вы всё равно можете отправить обращение, указав место вручную." %}</p>
+  <a href="{% url 'incidents:report_manual' %}" class="btn btn-lg btn-danger w-full mt-5">{% icon "siren" %}{% translate "Сообщить о проблеме" %}</a>
+</div>
+{% include "includes/emergency_numbers.html" with extra_class="mt-8" %}
+{% endblock %}

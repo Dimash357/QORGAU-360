@@ -1,0 +1,110 @@
+{% extends "layouts/public.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Сообщить о проблеме" %} · QORGAU 360{% endblock %}
+{% block content %}
+
+{% for item in recent_reports %}
+<a href="{% url 'incidents:track' item.token %}" class="mb-4 flex items-center gap-3 rounded-lg border border-brand/30 bg-brand-50 px-4 py-3 text-sm text-brand-700 hover:border-brand">
+  {% icon "radio" %}
+  <span class="flex-1">{% blocktranslate with code=item.incident.code status=item.incident.reporter_status_label %}Ваше обращение {{ code }}: {{ status }}{% endblocktranslate %}</span>
+  {% icon "chevron-right" "w-4 h-4" %}
+</a>
+{% endfor %}
+
+{% if error == "rate_limited" %}
+<div class="mb-4 rounded-lg border border-alert/30 bg-alert-50 p-4 text-sm text-alert-700" role="alert">
+  <p class="font-semibold">{% translate "Слишком много обращений с этого устройства за последние минуты." %}</p>
+  <p class="mt-1">{% translate "Подождите немного или позвоните по номерам ниже, если есть угроза жизни." %}</p>
+</div>
+{% elif error == "invalid" %}
+<div class="mb-4 rounded-lg border border-alert/30 bg-alert-50 p-4 text-sm text-alert-700" role="alert">{% translate "Не удалось отправить форму. Обновите страницу и попробуйте снова." %}</div>
+{% endif %}
+
+<form method="post" data-report-form>
+  {% csrf_token %}
+  {{ form.submission_key }}
+  <div class="absolute -left-[9999px]" aria-hidden="true">
+    <label for="{{ form.website.id_for_label }}">Не заполняйте это поле</label>{{ form.website }}
+  </div>
+  <div class="space-y-6">
+
+  <section class="plate p-4 pl-6" aria-labelledby="where-title">
+    {% if qr %}
+      <p id="where-title" class="text-xs text-slate-300 flex items-center gap-1.5">{% icon "map-pin" "w-3.5 h-3.5" %}{% translate "Вы здесь — по QR-коду" %}</p>
+      <p class="mt-1.5 text-xl font-semibold leading-tight">{{ qr.zone.name }}</p>
+      <p class="mt-1 text-sm text-slate-300">{{ qr.zone.floor.building.name }}, {{ qr.zone.floor.label }}</p>
+      <button type="button" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-white underline underline-offset-4 decoration-white/40 hover:decoration-white" data-toggle-location aria-expanded="{% if form.zone.errors or form.location_note.errors %}true{% else %}false{% endif %}" aria-controls="location-fields">
+        {% translate "Я в другом месте" %}
+      </button>
+    {% else %}
+      <p id="where-title" class="text-xs text-slate-300 flex items-center gap-1.5">{% icon "map-pin" "w-3.5 h-3.5" %}{% translate "Где вы находитесь?" %}</p>
+      <p class="mt-1.5 text-lg font-semibold leading-tight">{% translate "Выберите зону или опишите место" %}</p>
+    {% endif %}
+  </section>
+
+  <div id="location-fields" class="space-y-3 -mt-2" {% if qr and not form.zone.errors and not form.location_note.errors %}hidden{% endif %}>
+    <div>
+      <label class="label" for="{{ form.zone.id_for_label }}">{% translate "Зона" %}</label>
+      <select name="{{ form.zone.html_name }}" id="{{ form.zone.id_for_label }}" class="field">
+        <option value="">{% translate "Не знаю / нет в списке" %}</option>
+        {% regroup zones by floor as floor_groups %}
+        {% for group in floor_groups %}
+        <optgroup label="{{ group.grouper.building.name }}, {{ group.grouper.label }}">
+          {% for zone in group.list %}<option value="{{ zone.pk }}" {% if form.zone.value|stringformat:"s" == zone.pk|stringformat:"s" %}selected{% endif %}>{{ zone.name }}</option>{% endfor %}
+        </optgroup>
+        {% endfor %}
+      </select>
+      {% for e in form.zone.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+    </div>
+    <div>
+      <label class="label" for="{{ form.location_note.id_for_label }}">{% translate "Уточнение места" %} <span class="font-normal text-slate-500">{% translate "необязательно" %}</span></label>
+      <input type="text" name="{{ form.location_note.html_name }}" id="{{ form.location_note.id_for_label }}" class="field" maxlength="200" value="{{ form.location_note.value|default:'' }}" placeholder="{% translate 'Например: у окна, возле лифта' %}">
+      {% for e in form.location_note.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+    </div>
+    {% if qr %}<p class="hint">{% translate "QR-код указывает зону, где он размещён. Если вы отошли, выберите своё место." %}</p>{% endif %}
+  </div>
+
+  <fieldset>
+    <legend class="text-lg font-semibold">{% translate "Что случилось?" %}</legend>
+    {% for e in form.category.errors %}<p class="field-error">{% translate "Выберите, какая помощь нужна." %}</p>{% endfor %}
+    <div class="mt-3 grid grid-cols-2 gap-2.5">
+      {% for c in categories %}
+      <div>
+        <input type="radio" name="category" value="{{ c.value }}" id="cat-{{ c.value }}" class="tile-input sr-only" {% if selected_category == c.value %}checked{% endif %} required>
+        <label for="cat-{{ c.value }}" class="tile h-full">
+          <span class="cat-icon cat-{{ c.value }} w-10 h-10">{% icon c.icon %}</span>
+          <span class="text-[15px] font-semibold leading-snug pr-5" data-cat-label>{{ c.label }}</span>
+          <span class="tile-check">{% icon "check" "w-3.5 h-3.5" %}</span>
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+  </fieldset>
+
+  <div class="space-y-4">
+    <div>
+      <label class="label" for="{{ form.description.id_for_label }}">{% translate "Что произошло" %} <span class="font-normal text-slate-500">{% translate "необязательно" %}</span></label>
+      <textarea name="{{ form.description.html_name }}" id="{{ form.description.id_for_label }}" rows="3" maxlength="1000" class="field" placeholder="{% translate 'Коротко: что случилось, сколько человек нуждается в помощи' %}">{{ form.description.value|default:'' }}</textarea>
+      {% for e in form.description.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+    </div>
+    <div>
+      <label class="label" for="{{ form.contact_phone.id_for_label }}">{% translate "Телефон для связи" %} <span class="font-normal text-slate-500">{% translate "необязательно" %}</span></label>
+      <input type="tel" name="{{ form.contact_phone.html_name }}" id="{{ form.contact_phone.id_for_label }}" class="field" maxlength="20" autocomplete="tel" inputmode="tel" value="{{ form.contact_phone.value|default:'' }}" placeholder="+7 7__ ___ __ __">
+      {% for e in form.contact_phone.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+      <p class="hint">{% translate "Видит только дежурная служба кампуса. Имя указывать не нужно." %}</p>
+    </div>
+  </div>
+
+  </div>
+
+  <div class="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
+    <div class="mx-auto max-w-lg px-4 py-3">
+      <button type="submit" class="btn btn-lg btn-danger w-full" data-submit>
+        {% icon "siren" %}<span data-submit-label>{% translate "Отправить обращение" %}</span>
+      </button>
+    </div>
+  </div>
+</form>
+
+{% include "includes/emergency_numbers.html" with extra_class="mt-8" %}
+{% endblock %}

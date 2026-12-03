@@ -1,0 +1,11 @@
+{
+  "name": "qorgau-360",
+  "private": true,
+  "scripts": {
+    "build:css": "tailwindcss -c frontend/tailwind.config.js -i frontend/styles.css -o static/css/app.css --minify",
+    "watch:css": "tailwindcss -c frontend/tailwind.config.js -i frontend/styles.css -o static/css/app.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}

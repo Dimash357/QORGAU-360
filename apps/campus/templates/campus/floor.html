@@ -1,0 +1,70 @@
+{% extends "layouts/staff.html" %}
+{% load i18n ui %}
+{% block title %}{{ floor }} · QORGAU 360{% endblock %}
+{% block header %}
+<div class="flex items-center gap-3 min-w-0">
+  <a href="{% url 'campus:overview' %}" class="btn btn-sm btn-ghost px-2" aria-label="{% translate 'Все этажи' %}">{% icon "arrow-left" %}</a>
+  <h1 class="text-lg truncate">{{ floor.building.name }} · {{ floor.label }}</h1>
+</div>
+{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-center gap-2 mb-4">
+  {% for f in floors %}<a href="{% url 'campus:floor' f.pk %}" class="btn btn-sm {% if f.pk == floor.pk %}btn-dark{% else %}btn-outline{% endif %}">{{ f.label }}</a>{% endfor %}
+  <a href="{% url 'campus:print' floor.pk %}" class="btn btn-sm btn-outline ml-auto">{% icon "printer" %}{% translate "Печать QR этажа" %}</a>
+</div>
+<div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
+  <div class="space-y-4 min-w-0">
+    <section class="panel">
+      <div class="panel-head"><h2 class="panel-title">{% translate "План этажа" %}</h2><span class="text-xs text-slate-500">{% translate "Нажмите на зону, чтобы открыть её QR-коды" %}</span></div>
+      <div class="p-3 sm:p-4">{% url 'campus:floor' floor.pk as floor_url %}{% include "campus/_floor_map.html" with zone_link_base=floor_url %}</div>
+      <div class="px-4 py-3 border-t border-slate-200">{% include "campus/_map_legend.html" %}</div>
+    </section>
+    <form method="post" class="panel p-4" data-busy-form>
+      {% csrf_token %}
+      <h2 class="panel-title">{% translate "Новая зона" %}</h2>
+      <p class="mt-1 text-xs text-slate-500">{% blocktranslate with w=floor.plan_width h=floor.plan_height %}Координаты в системе плана {{ w }} × {{ h }}. Так карту можно заменить реальным планом без изменения логики.{% endblocktranslate %}</p>
+      {% for e in zone_form.non_field_errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+      <div class="mt-3 grid grid-cols-2 md:grid-cols-4 gap-3">
+        {% for field in zone_form %}<div class="{% if forloop.counter <= 3 %}col-span-2 md:col-span-{% if forloop.counter == 1 %}2{% else %}1{% endif %}{% endif %}">{% include "campus/_form_field.html" %}</div>{% endfor %}
+      </div>
+      <button class="btn btn-outline mt-3">{% icon "plus" %}{% translate "Добавить зону" %}</button>
+    </form>
+  </div>
+  <section class="panel min-w-0 xl:max-h-[calc(100vh-170px)] overflow-y-auto">
+    <div class="panel-head sticky top-0 bg-white z-10"><h2 class="panel-title">{% translate "Зоны и QR-коды" %}</h2><span class="text-xs text-slate-500">{{ zones|length }}</span></div>
+    <ul class="divide-y divide-slate-100">
+      {% for zone in zones %}
+      <li id="zone-{{ zone.pk }}" class="px-4 py-3 scroll-mt-16 {% if request.GET.zone == zone.pk|stringformat:'s' %}bg-brand-50/60{% endif %}">
+        <div class="flex items-center gap-2">
+          <p class="flex-1 min-w-0 truncate font-medium">{{ zone.name }}</p>
+          <span class="text-xs text-slate-500">{{ zone.get_kind_display }}</span>
+        </div>
+        {% for qr in zone.qr_codes.all %}
+        <div class="mt-2 flex items-center gap-3 rounded border border-slate-200 p-2 {% if not qr.is_active %}opacity-60{% endif %}">
+          <img src="{% url 'campus:qr_png' qr.pk %}" alt="QR {{ zone.name }}" width="56" height="56" class="w-14 h-14 rounded-sm border border-slate-100">
+          <div class="flex-1 min-w-0 text-xs">
+            <p class="font-semibold">{% if qr.is_active %}<span class="text-safe-700">{% translate "Активен" %}</span>{% else %}<span class="text-slate-500">{% translate "Отключён" %}</span>{% endif %} · {% blocktranslate count n=qr.scan_count %}{{ n }} скан{% plural %}{{ n }} сканов{% endblocktranslate %}</p>
+            {% if qr.label %}<p class="text-slate-500 truncate">{{ qr.label }}</p>{% endif %}
+            <a href="{{ qr.get_absolute_url }}" class="text-brand hover:underline break-all" target="_blank" rel="noopener">{{ qr.public_url }}</a>
+          </div>
+          <div class="flex flex-col gap-1">
+            <a href="{% url 'campus:qr_png' qr.pk %}?download=1" class="btn btn-sm btn-outline px-2" aria-label="{% translate 'Скачать PNG' %}" title="{% translate 'Скачать PNG' %}">{% icon "download" %}</a>
+            <form method="post" action="{% url 'campus:toggle_qr' qr.pk %}" {% if qr.is_active %}data-confirm="{% translate 'Отключить QR-код? По нему нельзя будет отправить обращение.' %}"{% endif %}>
+              {% csrf_token %}<button class="btn btn-sm btn-ghost px-2" title="{% if qr.is_active %}{% translate 'Отключить' %}{% else %}{% translate 'Включить' %}{% endif %}" aria-label="{% if qr.is_active %}{% translate 'Отключить' %}{% else %}{% translate 'Включить' %}{% endif %}">{% icon "power" %}</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+        {% if zone.kind != "exit" %}
+        <form method="post" action="{% url 'campus:create_qr' zone.pk %}" class="mt-2 flex gap-2" data-busy-form>
+          {% csrf_token %}
+          <input name="label" maxlength="120" class="field h-8 text-sm flex-1" placeholder="{% translate 'Где наклеить (необязательно)' %}" aria-label="{% translate 'Место наклейки' %}">
+          <button class="btn btn-sm btn-outline">{% icon "qr-code" %}{% translate "Создать QR" %}</button>
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

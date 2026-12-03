@@ -1,0 +1,48 @@
+{% extends "layouts/public.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Землетрясение: что делать" %} · QORGAU 360{% endblock %}
+{% block content %}
+{% if event %}
+  <h1 class="text-2xl leading-tight">{% if event.is_drill %}{% translate "Учебная тревога: землетрясение" %}{% else %}{% translate "Режим землетрясения" %}{% endif %}</h1>
+  {% if event.note %}<p class="mt-2 rounded-lg border border-alert/30 bg-alert-50 p-3 text-sm text-alert-700">{{ event.note }}</p>{% endif %}
+
+  <section class="mt-5 panel p-4" aria-labelledby="checkin-title">
+    <h2 id="checkin-title" class="text-base">{% translate "Отметьтесь, когда толчки прекратятся" %}</h2>
+    {% if checkin %}
+      <p class="mt-2 flex items-center gap-2 text-sm font-semibold {% if checkin.status == 'safe' %}text-safe-700{% else %}text-alert-700{% endif %}">
+        {% if checkin.status == 'safe' %}{% icon "circle-check" "w-4 h-4" %}{% else %}{% icon "siren" "w-4 h-4" %}{% endif %}
+        {% translate "Ваша отметка" %}: {{ checkin.get_status_display }} · {{ checkin.created_at|date:"H:i" }}
+      </p>
+      {% if checkin.incident %}<p class="mt-1 text-sm text-slate-600">{% translate "Обращение" %} {{ checkin.incident.code }}: {{ checkin.incident.reporter_status_label }}</p>{% endif %}
+    {% else %}
+      <p class="mt-1 text-sm text-slate-600">{% translate "Диспетчер увидит количество отметок и зоны, где нужна помощь. Имя не требуется." %}</p>
+    {% endif %}
+    <form method="post" class="mt-4 space-y-3" data-busy-form>
+      {% csrf_token %}
+      <div>
+        <label for="checkin-zone" class="label">{% translate "Где вы сейчас" %} <span class="font-normal text-slate-500">{% translate "необязательно" %}</span></label>
+        <select id="checkin-zone" name="zone" class="field">
+          <option value="">{% translate "Не указывать" %}</option>
+          {% regroup form.fields.zone.queryset by floor as floor_groups %}
+          {% for group in floor_groups %}
+          <optgroup label="{{ group.grouper.label }}">
+            {% for zone in group.list %}<option value="{{ zone.pk }}" {% if form.zone.value|stringformat:"s" == zone.pk|stringformat:"s" or checkin.zone_id == zone.pk %}selected{% endif %}>{{ zone.name }}</option>{% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button name="status" value="safe" class="btn btn-lg btn-safe px-2 whitespace-normal leading-tight text-center">{% icon "shield-check" %}{% translate "Я в безопасности" %}</button>
+        <button name="status" value="need_help" class="btn btn-lg btn-danger px-2 whitespace-normal leading-tight text-center">{% icon "siren" %}{% translate "Нужна помощь" %}</button>
+      </div>
+    </form>
+  </section>
+  <div class="mt-4">{% include "emergency/_instructions.html" %}</div>
+{% else %}
+  <h1 class="text-2xl leading-tight">{% translate "Если началось землетрясение" %}</h1>
+  <p class="mt-2 text-slate-600">{% translate "Сейчас режим ЧС в кампусе не объявлен. Запомните, как действовать при толчках." %}</p>
+  <div class="mt-5">{% include "emergency/_instructions.html" %}</div>
+  <a href="{% url 'incidents:report_manual' %}" class="btn btn-lg btn-danger w-full mt-5">{% icon "siren" %}{% translate "Сообщить о проблеме" %}</a>
+{% endif %}
+{% include "includes/emergency_numbers.html" with extra_class="mt-8" %}
+{% endblock %}

@@ -1,0 +1,9 @@
+<div>
+  <label class="label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {% if field.field.widget.input_type == "select" %}
+  <select name="{{ field.html_name }}" id="{{ field.id_for_label }}" class="field">{% for value, label in field.field.choices %}<option value="{{ value }}" {% if field.value|stringformat:"s" == value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  {% else %}
+  <input type="{{ field.field.widget.input_type }}" name="{{ field.html_name }}" id="{{ field.id_for_label }}" class="field" value="{{ field.value|default_if_none:'' }}" {% if field.field.required %}required{% endif %}>
+  {% endif %}
+  {% for e in field.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+</div>
