@@ -142,6 +142,7 @@
 
     const baseTitle = document.title;
     let lastNewest = Number($("#counters")?.dataset.newestNew || 0);
+    let lastSilent = Number($("#counters")?.dataset.policeSilent || 0);
     const renderTitle = () => {
       const count = Number($("#counters")?.dataset.newCount || 0);
       document.title = count ? `(${count}) ${baseTitle}` : baseTitle;
@@ -178,6 +179,9 @@
         if (soundOn) beep();
       }
       lastNewest = Math.max(lastNewest, newest);
+      const silent = Number(counters.dataset.policeSilent || 0);
+      if (silent > lastSilent && soundOn) beep();
+      lastSilent = silent;
     });
   }
 

@@ -10,7 +10,8 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
-from apps.accounts.permissions import staff_required
+from apps.accounts.permissions import incident_staff_required
+from apps.accounts.models import Role
 from apps.campus.maps import build_floor_map
 from apps.campus.models import Floor
 from apps.emergency.services import emergency_summary
@@ -73,6 +74,11 @@ def _feed_context(request) -> dict:
         closed_today=Count("pk", filter=Q(status__in=CLOSED_STATUSES, closed_at__gte=today)),
     )
 
+    police_silent = []
+    if user.is_coordinator:
+        services.escalate_silent_police()
+        police_silent = list(services.silent_police_incidents().order_by("police_requested_at"))
+
     floors, floor = _selected_floor(filters["floor"])
     summary = emergency_summary()
     floor_map = None
@@ -95,19 +101,20 @@ def _feed_context(request) -> dict:
         "floor_map": floor_map,
         "emergency": summary,
         "newest_new": newest_new,
+        "police_silent": police_silent,
         "overdue_count": sum(1 for i in queue if i.is_overdue),
         "view_choices": DashboardFilterForm.VIEW_CHOICES,
         "category_choices": Category.choices,
     }
 
 
-@staff_required
+@incident_staff_required
 @require_GET
 def dashboard(request):
     return render(request, "incidents/dispatch/dashboard.html", _feed_context(request))
 
 
-@staff_required
+@incident_staff_required
 @require_GET
 def feed(request):
     return render(request, "incidents/dispatch/_feed.html", _feed_context(request))
@@ -121,7 +128,7 @@ def _get_visible(request, code) -> Incident:
     return incident
 
 
-@staff_required
+@incident_staff_required
 @require_GET
 def detail(request, code):
     incident = _get_visible(request, code)
@@ -147,12 +154,16 @@ def detail(request, code):
             "assignable": services.assignable_staff(incident) if policies.can_manage(user, incident) else [],
             "priorities": incident._meta.get_field("priority").choices,
             "floor_map": floor_map,
+            "is_police": user.role == Role.POLICE,
+            "police_available": services.police_on_duty().exists(),
+            "robot_mission": incident.robot_missions.first(),
+            "robot_block_reason": services.robot_block_reason(incident),
             "notifications": incident.notifications.select_related("recipient")[:10],
         },
     )
 
 
-@staff_required
+@incident_staff_required
 @require_GET
 def card(request, code):
     incident = _get_visible(request, code)
@@ -170,7 +181,7 @@ def _run(request, action) -> None:
         messages.error(request, str(exc))
 
 
-@staff_required
+@incident_staff_required
 @require_POST
 def change_status(request, code):
     incident = _get_visible(request, code)
@@ -192,7 +203,7 @@ def change_status(request, code):
     return redirect(incident_url(incident))
 
 
-@staff_required
+@incident_staff_required
 @require_POST
 def assign(request, code):
     incident = _get_visible(request, code)
@@ -211,7 +222,7 @@ def assign(request, code):
     return redirect(incident_url(incident))
 
 
-@staff_required
+@incident_staff_required
 @require_POST
 def set_priority(request, code):
     incident = _get_visible(request, code)
@@ -221,7 +232,7 @@ def set_priority(request, code):
     return redirect(incident_url(incident))
 
 
-@staff_required
+@incident_staff_required
 @require_POST
 def comment(request, code):
     incident = _get_visible(request, code)
@@ -231,6 +242,36 @@ def comment(request, code):
     else:
         messages.error(request, _("Комментарий пустой или слишком длинный."))
     return redirect(incident_url(incident) + "#history")
+
+
+def _action(request, code, service):
+    incident = _get_visible(request, code)
+    _run(request, lambda: service(incident, request.user, request=request))
+    return redirect(incident_url(incident))
+
+
+@incident_staff_required
+@require_POST
+def police_handoff(request, code):
+    return _action(request, code, services.hand_to_police)
+
+
+@incident_staff_required
+@require_POST
+def police_ack(request, code):
+    return _action(request, code, services.acknowledge_police)
+
+
+@incident_staff_required
+@require_POST
+def robot_send(request, code):
+    return _action(request, code, services.send_robot)
+
+
+@incident_staff_required
+@require_POST
+def robot_stop(request, code):
+    return _action(request, code, services.stop_robot)
 
 
 def incident_url(incident: Incident) -> str:

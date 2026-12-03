@@ -2,22 +2,27 @@
 
 import secrets
 from dataclasses import dataclass
+from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Case, When
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from apps.accounts.models import RESPONDER_ROLES
+from apps.accounts.models import RESPONDER_ROLES, Role
 from apps.core.audit import log_action
 
 from . import policies
 from .models import (
+    ACTIVE_STATUSES,
     DEFAULT_PRIORITY,
     Incident,
+    Category,
     IncidentEvent,
     Priority,
+    RobotMission,
     Status,
     hash_tracking_token,
 )
@@ -66,6 +71,8 @@ def create_incident(
     request=None,
 ) -> CreatedIncident:
     tracking_token = tracking_token or secrets.token_urlsafe(24)
+    if reporter is not None and not reporter.is_authenticated:
+        reporter = None
     incident = Incident(
         category=category,
         priority=DEFAULT_PRIORITY[category],
@@ -75,7 +82,8 @@ def create_incident(
         location_note=location_note,
         description=description,
         contact_phone=contact_phone,
-        reporter=reporter if reporter is not None and reporter.is_authenticated else None,
+        reporter=reporter,
+        reporter_name=f"{reporter.last_name} {reporter.first_name}".strip() if reporter else "",
         source=source,
         emergency_event=emergency_event,
         submission_key=submission_key,
@@ -136,6 +144,8 @@ def change_status(incident: Incident, new_status: str, actor, comment: str = "",
         incident.assigned_to = actor
         update_fields.append("assigned_to")
     incident.save(update_fields=update_fields)
+    if not incident.is_active:
+        incident.robot_missions.filter(stopped_at__isnull=True).update(stopped_at=now)
 
     IncidentEvent.objects.create(
         incident=incident,
@@ -226,3 +236,108 @@ def find_by_tracking_token(token: str):
         .filter(tracking_token_hash=hash_tracking_token(token))
         .first()
     )
+
+
+def police_on_duty():
+    return get_user_model().objects.filter(is_active=True, on_duty=True, role=Role.POLICE)
+
+
+@transaction.atomic
+def hand_to_police(incident: Incident, actor, request=None) -> Incident:
+    incident = Incident.objects.select_for_update().get(pk=incident.pk)
+    if not policies.can_manage(actor, incident):
+        raise WorkflowError(_("Передать участковому может только диспетчер."))
+    if not incident.is_active:
+        raise WorkflowError(_("Обращение уже закрыто."))
+    if incident.police_requested_at:
+        return incident
+    if not police_on_duty().exists():
+        raise WorkflowError(_("Участковый не на смене. Позвоните 102."))
+    incident.police_requested_at = timezone.now()
+    incident.save(update_fields=["police_requested_at", "updated_at"])
+    IncidentEvent.objects.create(incident=incident, actor=actor, kind=IncidentEvent.Kind.POLICE, text=_("Передано участковому"))
+    log_action("incident.police_requested", request=request, actor=actor, target=incident.code)
+
+    from apps.notifications.services import notify_police
+
+    transaction.on_commit(lambda: notify_police(incident.pk))
+    return incident
+
+
+@transaction.atomic
+def acknowledge_police(incident: Incident, actor, request=None) -> Incident:
+    incident = Incident.objects.select_for_update().get(pk=incident.pk)
+    if actor.role != Role.POLICE or not incident.police_requested_at:
+        raise WorkflowError(_("Подтвердить может только участковый."))
+    if not incident.is_active or incident.police_ack_at:
+        return incident
+    incident.police_ack_at = timezone.now()
+    incident.police_officer = actor
+    incident.save(update_fields=["police_ack_at", "police_officer", "updated_at"])
+    IncidentEvent.objects.create(incident=incident, actor=actor, kind=IncidentEvent.Kind.POLICE, text=_("Участковый принял"))
+    log_action("incident.police_ack", request=request, actor=actor, target=incident.code)
+    return incident
+
+
+def robot_block_reason(incident: Incident) -> str:
+    """Why a robot may not be sent; empty when it may."""
+    from apps.emergency.services import active_event
+
+    if not incident.is_active:
+        return _("Обращение уже закрыто.")
+    if incident.category in (Category.FIRE, Category.EARTHQUAKE) or active_event():
+        return _("При пожаре, землетрясении и режиме ЧС робота не отправляют.")
+    if not incident.zone_id:
+        return _("Не указана зона.")
+    if RobotMission.objects.filter(stopped_at__isnull=True).exists():
+        return _("Робот уже занят на другом вызове или на этом.")
+    return ""
+
+
+@transaction.atomic
+def send_robot(incident: Incident, actor, request=None) -> RobotMission:
+    incident = Incident.objects.select_for_update().get(pk=incident.pk)
+    if not policies.can_manage(actor, incident):
+        raise WorkflowError(_("Отправить робота может только диспетчер."))
+    reason = robot_block_reason(incident)
+    if reason:
+        raise WorkflowError(reason)
+    mission = RobotMission.objects.create(incident=incident, created_by=actor)
+    IncidentEvent.objects.create(incident=incident, actor=actor, kind=IncidentEvent.Kind.ROBOT, text=_("Робот отправлен (симулятор)"))
+    log_action("robot.sent", request=request, actor=actor, target=incident.code)
+    return mission
+
+
+@transaction.atomic
+def stop_robot(incident: Incident, actor, request=None) -> None:
+    if not policies.can_manage(actor, incident):
+        raise WorkflowError(_("Отозвать робота может только диспетчер."))
+    if incident.robot_missions.filter(stopped_at__isnull=True).update(stopped_at=timezone.now()):
+        IncidentEvent.objects.create(incident=incident, actor=actor, kind=IncidentEvent.Kind.ROBOT, text=_("Робот отозван"))
+        log_action("robot.stopped", request=request, actor=actor, target=incident.code)
+
+
+def silent_police_incidents():
+    """Active incidents handed to police and not acknowledged in time."""
+    deadline = timezone.now() - timedelta(seconds=settings.POLICE_ACK_DEADLINE_SECONDS)
+    return Incident.objects.filter(
+        status__in=ACTIVE_STATUSES, police_ack_at__isnull=True, police_requested_at__lt=deadline
+    )
+
+
+def escalate_silent_police() -> None:
+    """Notify once per incident. There is no scheduler: the dispatcher panel polling calls this."""
+    from apps.notifications.services import notify_police_silent
+
+    for pk in silent_police_incidents().filter(police_escalated_at__isnull=True).values_list("pk", flat=True):
+        with transaction.atomic():
+            # Conditional update: of two open panels only one performs the escalation.
+            claimed = Incident.objects.filter(pk=pk, police_ack_at__isnull=True, police_escalated_at__isnull=True).update(
+                police_escalated_at=timezone.now()
+            )
+            if not claimed:
+                continue
+            IncidentEvent.objects.create(
+                incident_id=pk, kind=IncidentEvent.Kind.POLICE, text=_("Участковый не ответил вовремя")
+            )
+            transaction.on_commit(lambda pk=pk: notify_police_silent(pk))

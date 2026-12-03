@@ -1,7 +1,13 @@
 from django.conf import settings
 from django.contrib.auth.views import LoginView
+from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.views.decorators.http import require_POST
 
+from apps.accounts.models import Role
+from apps.accounts.permissions import role_required
+from apps.core.audit import log_action
 from apps.core.utils import client_ip, rate_limit_reached, rate_limited, reset_rate_limit
 
 
@@ -32,4 +38,22 @@ class ThrottledLoginView(LoginView):
 
     def form_valid(self, form):
         reset_rate_limit(self._keys(form.get_user().username)[1])
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        if form.get_user().role == Role.STUDENT:
+            self.request.session.set_expiry(settings.STUDENT_SESSION_AGE)
+        return response
+
+    def get_default_redirect_url(self):
+        if self.request.user.role == Role.STUDENT:
+            return reverse("home")
+        return super().get_default_redirect_url()
+
+
+@role_required(Role.SECURITY, Role.MEDICAL, Role.POLICE)
+@require_POST
+def set_duty(request):
+    # The wanted state is sent explicitly, so a repeated submit cannot flip it back.
+    request.user.on_duty = request.POST.get("on_duty") == "1"
+    request.user.save(update_fields=["on_duty"])
+    log_action("duty.on" if request.user.on_duty else "duty.off", request=request, actor=request.user, target=f"user:{request.user.pk}")
+    return redirect("incidents:dashboard")

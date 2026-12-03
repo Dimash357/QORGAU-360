@@ -25,5 +25,7 @@ def role_required(*roles):
 
 
 staff_required = role_required(Role.ADMIN, Role.DISPATCHER, Role.SECURITY, Role.MEDICAL)
+# Incident pages are also open to police, who only see what was handed to them.
+incident_staff_required = role_required(Role.ADMIN, Role.DISPATCHER, Role.SECURITY, Role.MEDICAL, Role.POLICE)
 coordinator_required = role_required(Role.ADMIN, Role.DISPATCHER)
 admin_required = role_required(Role.ADMIN)

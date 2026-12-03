@@ -63,7 +63,7 @@ def device_hash(device_token: str) -> str:
     return hashlib.sha256(device_token.encode()).hexdigest()
 
 
-def record_checkin(event: EmergencyEvent, *, status: str, zone, device_token: str, request=None) -> SafetyCheckin:
+def record_checkin(event: EmergencyEvent, *, status: str, zone, device_token: str, reporter=None, request=None) -> SafetyCheckin:
     """One check-in per device per event; a later answer replaces the earlier one.
 
     "Need help" also opens an incident so it appears in the dispatcher queue.
@@ -92,6 +92,7 @@ def record_checkin(event: EmergencyEvent, *, status: str, zone, device_token: st
                 description=_("Отметка «Нужна помощь» в режиме землетрясения."),
                 source=Incident.Source.CHECKIN,
                 emergency_event=event,
+                reporter=reporter,
                 request=request,
             ).incident
         try:

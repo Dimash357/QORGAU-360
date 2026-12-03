@@ -4,7 +4,7 @@ from django.urls import reverse
 from apps.campus.models import QRCode
 from apps.incidents.models import Incident, IncidentEvent, Status
 
-from .factories import CleanCacheMixin, make_campus, report_payload
+from .factories import CleanCacheMixin, make_campus, make_user, report_payload
 
 
 class QRReportTests(CleanCacheMixin, TestCase):
@@ -15,12 +15,13 @@ class QRReportTests(CleanCacheMixin, TestCase):
         self.url = reverse("incidents:report", kwargs={"token": self.qr.token})
 
     def test_qr_page_shows_registered_zone_and_counts_scan(self):
+        self.client.force_login(make_user("viewer", "student", last_name="Тестов"))
         response = self.client.get(self.url)
         self.assertContains(response, "Аудитория 101")
         self.qr.refresh_from_db()
         self.assertEqual(self.qr.scan_count, 1)
 
-    def test_report_without_account_creates_incident_and_redirects_to_tracking(self):
+    def test_student_report_creates_incident_and_redirects_to_tracking(self):
         payload = report_payload(self.client, self.url, zone=self.campus["room"].pk, description="Плохо на паре")
         response = self.client.post(self.url, payload)
 
@@ -29,7 +30,7 @@ class QRReportTests(CleanCacheMixin, TestCase):
         self.assertEqual(incident.zone, self.campus["room"])
         self.assertTrue(incident.location_confirmed)
         self.assertEqual(incident.priority, "high")
-        self.assertIsNone(incident.reporter)
+        self.assertEqual(incident.reporter_name, "Тестов Reporter")
         self.assertTrue(IncidentEvent.objects.filter(incident=incident, kind="created").exists())
         self.assertRedirects(response, response.url)
         self.assertTrue(response.url.startswith("/t/"))

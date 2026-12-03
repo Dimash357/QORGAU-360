@@ -75,6 +75,23 @@ def notify_new_incident(incident_id: int) -> None:
 
 
 @never_fail
+def notify_police(incident_id: int) -> None:
+    from apps.incidents.services import police_on_duty
+
+    incident = Incident.objects.select_related("zone__floor__building").get(pk=incident_id)
+    _queue(incident, police_on_duty(), build_incident_message(incident, _("Диспетчер просит участие участкового")))
+
+
+@never_fail
+def notify_police_silent(incident_id: int) -> None:
+    incident = Incident.objects.select_related("zone__floor__building").get(pk=incident_id)
+    recipients = get_user_model().objects.filter(
+        is_active=True, on_duty=True, role__in=[Role.SECURITY, Role.DISPATCHER]
+    )
+    _queue(incident, recipients, build_incident_message(incident, _("Участковый не ответил, нужна проверка на месте")))
+
+
+@never_fail
 def notify_assignment(incident_id: int, assignee_id: int) -> None:
     incident = Incident.objects.select_related("zone__floor__building").get(pk=incident_id)
     text = build_incident_message(incident, _("Вы назначены ответственным"))

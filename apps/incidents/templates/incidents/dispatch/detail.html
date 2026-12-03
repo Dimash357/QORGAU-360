@@ -31,6 +31,7 @@
         <div><dt class="text-slate-500">{% translate "Ответственный" %}</dt><dd class="font-medium">{{ incident.assigned_to|default:"—" }}</dd></div>
       </dl>
       <div class="mt-5 border-t border-slate-100 pt-4">
+        <p class="mb-3 text-sm"><span class="text-slate-500">{% translate "Заявитель" %}:</span> <span class="font-semibold">{{ incident.reporter_name|default:"—" }}</span></p>
         <h3 class="text-sm font-semibold">{% translate "Описание от заявителя" %}</h3>
         {% if incident.description %}<p class="mt-1 whitespace-pre-line text-slate-700">{{ incident.description }}</p>{% else %}<p class="mt-1 text-sm text-slate-500">{% translate "Заявитель не добавил описание." %}</p>{% endif %}
         {% if incident.contact_phone %}
@@ -58,6 +59,7 @@
                 {% if event.kind == "created" %}{% translate "Обращение создано" %}
                 {% elif event.kind == "status" %}{{ event.get_to_status_display }}
                 {% elif event.kind == "assigned" %}{% translate "Назначен ответственный" %}: {{ event.text }}
+                {% elif event.kind == "police" or event.kind == "robot" %}{{ event.text }}
                 {% elif event.kind == "priority" %}{% translate "Приоритет" %}: {{ event.text }}
                 {% else %}{% translate "Комментарий" %}{% endif %}
               </span>
@@ -105,9 +107,9 @@
           {% endif %}
         {% endfor %}
       </div>
-      {% elif incident.is_active %}
+      {% elif incident.is_active and not is_police %}
       <p class="mt-2 text-sm text-slate-500">{% translate "Обращение ведёт другой сотрудник. Вы можете только просматривать его." %}</p>
-      {% else %}
+      {% elif not incident.is_active %}
       <p class="mt-2 text-sm text-slate-500">{% translate "Обращение закрыто" %} {{ incident.closed_at|date:"d.m H:i" }}.</p>
       {% endif %}
 
@@ -135,6 +137,40 @@
       </form>
       {% endif %}
     </section>
+
+    <section class="panel p-4">
+      <h2 class="panel-title">{% translate "Участковый" %}</h2>
+      {% if incident.police_ack_at %}
+        <p class="mt-2 text-sm font-semibold text-safe-700">{% translate "Принял" %}: {{ incident.police_officer }}, {{ incident.police_ack_at|date:"H:i" }}</p>
+      {% elif incident.police_requested_at %}
+        <p class="mt-2 text-sm text-warn-700">{% translate "Передано, ещё не подтверждено. Если ответа нет, звоните 102." %}</p>
+        {% if is_police and incident.is_active %}
+        <form method="post" action="{% url 'incidents:police_ack' incident.code %}" class="mt-2" data-busy-form>{% csrf_token %}<button class="btn btn-primary w-full">{% translate "Принял" %}</button></form>
+        {% endif %}
+      {% elif can_manage and incident.is_active %}
+        {% if police_available %}
+        <form method="post" action="{% url 'incidents:police_handoff' incident.code %}" class="mt-2" data-busy-form data-confirm="{% translate 'Передать обращение участковому? Он увидит фамилию, описание и телефон заявителя.' %}">{% csrf_token %}<button class="btn btn-outline w-full">{% translate "Передать участковому" %}</button></form>
+        {% else %}
+        <p class="mt-2 text-sm text-warn-700">{% translate "Участковый не на смене. При угрозе звоните 102." %}</p>
+        {% endif %}
+      {% else %}
+        <p class="mt-2 text-sm text-slate-500">{% translate "Не передавалось." %}</p>
+      {% endif %}
+    </section>
+
+    {% if can_manage %}
+    <section class="panel p-4">
+      <h2 class="panel-title">{% translate "Робот (симулятор)" %}</h2>
+      {% if robot_mission %}<p class="mt-2 text-sm">{% translate "Статус" %}: <span class="font-semibold">{{ robot_mission.status_label }}</span> <a class="text-brand underline" href="">{% translate "обновить" %}</a></p>{% endif %}
+      {% if robot_mission and not robot_mission.stopped_at %}
+        <form method="post" action="{% url 'incidents:robot_stop' incident.code %}" class="mt-2" data-busy-form>{% csrf_token %}<button class="btn btn-danger w-full">{% translate "Остановить и отозвать" %}</button></form>
+      {% elif not robot_block_reason %}
+        <form method="post" action="{% url 'incidents:robot_send' incident.code %}" class="mt-2" data-busy-form data-confirm="{% translate 'Отправить робота? Оператор должен быть рядом с ним.' %}">{% csrf_token %}<button class="btn btn-outline w-full">{% translate "Отправить робота" %}</button></form>
+      {% else %}
+        <p class="mt-2 text-sm text-slate-500">{{ robot_block_reason }}</p>
+      {% endif %}
+    </section>
+    {% endif %}
 
     <section class="panel p-4">
       <h2 class="panel-title">{% translate "Уведомления сотрудникам" %}</h2>

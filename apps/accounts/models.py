@@ -9,9 +9,10 @@ class Role(models.TextChoices):
     SECURITY = "security", _("Сотрудник охраны")
     MEDICAL = "medical", _("Медицинский персонал")
     STUDENT = "student", _("Студент")
+    POLICE = "police", _("Участковый полиции")
 
 
-STAFF_ROLES = {Role.ADMIN, Role.DISPATCHER, Role.SECURITY, Role.MEDICAL}
+STAFF_ROLES = {Role.ADMIN, Role.DISPATCHER, Role.SECURITY, Role.MEDICAL, Role.POLICE}
 COORDINATOR_ROLES = {Role.ADMIN, Role.DISPATCHER}
 RESPONDER_ROLES = {Role.SECURITY, Role.MEDICAL}
 

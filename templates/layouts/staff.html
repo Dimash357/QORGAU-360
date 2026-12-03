@@ -9,13 +9,21 @@
       <svg viewBox="0 0 32 32" class="w-9 h-9" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="#60A5FA" stroke-width="3.5" stroke-dasharray="21.13 4" transform="rotate(-84 16 16)"/><circle cx="16" cy="16" r="4.5" fill="#DC2626"/></svg>
     </a>
     <a href="{% url 'incidents:dashboard' %}" class="rail-link flex-1 md:flex-none md:w-full" {% if section == 'incidents' %}aria-current="page"{% endif %}>{% icon "layout-dashboard" %}{% translate "Пульт" %}</a>
+    {% if request.user.role != "police" %}
     <a href="{% url 'emergency:control' %}" class="rail-link flex-1 md:flex-none md:w-full relative" {% if section == 'emergency' %}aria-current="page"{% endif %}>
       {% icon "activity" %}{% translate "Режим ЧС" %}
       {% if active_emergency %}<span class="absolute top-1.5 right-1/2 translate-x-4 w-2 h-2 rounded-full bg-alert ring-2 ring-navy"></span>{% endif %}
     </a>
+    {% endif %}
     {% if request.user.role == "admin" %}
     <a href="{% url 'campus:overview' %}" class="rail-link flex-1 md:flex-none md:w-full" {% if section == 'campus' %}aria-current="page"{% endif %}>{% icon "qr-code" %}{% translate "QR и зоны" %}</a>
     <a href="{% url 'admin:index' %}" class="rail-link flex-1 md:flex-none md:w-full">{% icon "settings" %}{% translate "Данные" %}</a>
+    {% endif %}
+    {% if request.user.role == "security" or request.user.role == "medical" or request.user.role == "police" %}
+    <form method="post" action="{% url 'accounts:duty' %}" class="flex-1 md:flex-none md:w-full">
+      {% csrf_token %}<input type="hidden" name="on_duty" value="{% if request.user.on_duty %}0{% else %}1{% endif %}">
+      <button type="submit" class="rail-link w-full">{% icon "user-check" %}{% if request.user.on_duty %}{% translate "Ушёл" %}{% else %}{% translate "Я на месте" %}{% endif %}</button>
+    </form>
     {% endif %}
     <form method="post" action="{% url 'accounts:logout' %}" class="flex-1 md:flex-none md:w-full md:mt-auto">
       {% csrf_token %}
@@ -29,7 +37,7 @@
       {% icon "triangle-alert" "w-4 h-4" %}
       <span class="font-semibold">{% if active_emergency.is_drill %}{% translate "Учебная тревога: режим землетрясения" %}{% else %}{% translate "Включён режим землетрясения" %}{% endif %}</span>
       <span class="opacity-80 hidden sm:inline">· {% translate "с" %} {{ active_emergency.started_at|date:"H:i" }}</span>
-      <a href="{% url 'emergency:control' %}" class="ml-auto underline underline-offset-4">{% translate "Управление" %}</a>
+      {% if request.user.role != "police" %}<a href="{% url 'emergency:control' %}" class="ml-auto underline underline-offset-4">{% translate "Управление" %}</a>{% endif %}
     </div>
   </div>
   {% endif %}
@@ -40,7 +48,7 @@
       <div class="hidden sm:flex items-center gap-3 text-right">
         <div class="leading-tight">
           <p class="text-sm font-semibold">{{ request.user }}</p>
-          <p class="text-xs text-slate-500">{{ request.user.get_role_display }}{% if request.user.is_demo %} · {% translate "демо" %}{% endif %}</p>
+          <p class="text-xs text-slate-500">{{ request.user.get_role_display }}{% if request.user.is_demo %} · {% translate "демо" %}{% endif %}{% if request.user.role == "security" or request.user.role == "medical" or request.user.role == "police" %} · {% if request.user.on_duty %}{% translate "на смене" %}{% else %}{% translate "не на смене" %}{% endif %}{% endif %}</p>
         </div>
       </div>
     </div>

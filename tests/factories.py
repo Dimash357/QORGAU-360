@@ -35,6 +35,9 @@ def make_incident(zone, category="medical", **kwargs):
 
 def report_payload(client: Client, url: str, **data) -> dict:
     """GET the form first so the browser session holds a submission key, like a real visit."""
+    if "_auth_user_id" not in client.session:
+        student = User.objects.filter(username="reporter").first() or make_user("reporter", Role.STUDENT, last_name="Тестов")
+        client.force_login(student)
     response = client.get(url)
     key = response.context["form"]["submission_key"].value()
     payload = {"category": "medical", "submission_key": str(key), "website": ""}

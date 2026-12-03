@@ -1,0 +1,15 @@
+{% extends "layouts/public.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Сообщить о проблеме" %} · QORGAU 360{% endblock %}
+{% block content %}
+{% if gate == "login" %}
+  <h1 class="text-2xl">{% translate "Войдите, чтобы отправить обращение" %}</h1>
+  <p class="mt-2 text-slate-600">{% translate "Фамилия берётся из вашей студенческой учётной записи. Вход запоминается на этом телефоне." %}</p>
+  <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}" class="btn btn-lg btn-dark w-full mt-5">{% translate "Войти" %}</a>
+{% else %}
+  <h1 class="text-2xl">{% translate "В вашей учётной записи не указана фамилия" %}</h1>
+  <p class="mt-2 text-slate-600">{% translate "Обратитесь к администратору." %}</p>
+{% endif %}
+<p class="mt-5 font-semibold text-alert-700">{% translate "Есть угроза жизни? Не тратьте время на вход, звоните." %}</p>
+{% include "includes/emergency_numbers.html" with extra_class="mt-4" %}
+{% endblock %}

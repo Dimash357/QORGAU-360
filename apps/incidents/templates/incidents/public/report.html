@@ -91,9 +91,14 @@
       <label class="label" for="{{ form.contact_phone.id_for_label }}">{% translate "Телефон для связи" %} <span class="font-normal text-slate-500">{% translate "необязательно" %}</span></label>
       <input type="tel" name="{{ form.contact_phone.html_name }}" id="{{ form.contact_phone.id_for_label }}" class="field" maxlength="20" autocomplete="tel" inputmode="tel" value="{{ form.contact_phone.value|default:'' }}" placeholder="+7 7__ ___ __ __">
       {% for e in form.contact_phone.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
-      <p class="hint">{% translate "Видит только дежурная служба кампуса. Имя указывать не нужно." %}</p>
+      <p class="hint">{% translate "Видит только дежурная служба кампуса." %}</p>
     </div>
   </div>
+
+    <div class="rounded-lg border border-slate-200 bg-warn-100 p-4 text-sm text-warn-700">
+      <p class="font-semibold">{% translate "Заведомо ложные обращения запрещены и могут повлечь ответственность." %}</p>
+      <p class="mt-1">{% blocktranslate with name=request.user.last_name %}Дежурная служба увидит вашу фамилию: {{ name }}. Если вы не уверены, но опасаетесь за себя или других, сообщайте.{% endblocktranslate %}</p>
+    </div>
 
   </div>
 

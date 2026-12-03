@@ -76,6 +76,7 @@ def public(request):
                     status=form.cleaned_data["status"],
                     zone=form.cleaned_data["zone"],
                     device_token=device_token,
+                    reporter=request.user,
                     request=request,
                 )
             except services.EmergencyError as exc:

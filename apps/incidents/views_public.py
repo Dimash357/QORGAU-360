@@ -78,6 +78,20 @@ def report(request, token=None):
     active_event = EmergencyEvent.objects.active().first()
     error = None
 
+    # The surname comes from the account, so it cannot be made up on the form.
+    gate = None
+    if not request.user.is_authenticated:
+        gate = "login"
+    elif not request.user.last_name.strip():
+        gate = "no_surname"
+    if gate:
+        return render(
+            request,
+            "incidents/public/login_required.html",
+            {"gate": gate, "qr": qr},
+            status=403 if request.method == "POST" else 200,
+        )
+
     if request.method == "POST":
         form = ReportForm(request.POST, zones=zones)
         if rate_limited(f"report:{client_ip(request)}", settings.REPORT_RATE_LIMIT, settings.REPORT_RATE_WINDOW):

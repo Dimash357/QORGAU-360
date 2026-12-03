@@ -1,5 +1,5 @@
 {% load i18n ui %}
-<section id="counters" {% if oob %}hx-swap-oob="true"{% endif %} class="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200" data-newest-new="{{ newest_new.pk|default:0 }}" data-newest-label="{% if newest_new %}{{ newest_new.code }} · {{ newest_new.get_category_display }} · {{ newest_new.location_label }}{% endif %}" data-new-count="{{ counts.new }}" aria-label="{% translate 'Сводка' %}">
+<section id="counters" {% if oob %}hx-swap-oob="true"{% endif %} class="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200" data-newest-new="{{ newest_new.pk|default:0 }}" data-newest-label="{% if newest_new %}{{ newest_new.code }} · {{ newest_new.get_category_display }} · {{ newest_new.location_label }}{% endif %}" data-new-count="{{ counts.new }}" data-police-silent="{{ police_silent|length }}" aria-label="{% translate 'Сводка' %}">
   <div class="bg-white px-5 py-3">
     <p class="text-2xl font-bold leading-none">{{ counts.active }}</p>
     <p class="mt-1.5 text-xs text-slate-500">{% translate "Активных инцидентов" %}</p>
@@ -25,6 +25,12 @@
     <p class="text-2xl font-bold leading-none {% if emergency.need_help_count %}text-alert{% endif %}">{{ emergency.need_help_count }}</p>
     <p class="mt-1.5 text-xs text-slate-500">{% translate "Нужна помощь" %}</p>
   </a>
+  {% endif %}
+  {% if police_silent %}
+  <div class="col-span-2 flex flex-wrap items-center gap-2 bg-alert-50 px-5 py-3 text-sm font-semibold text-alert-700" role="alert">
+    {% icon "siren" "w-4 h-4" %}{% translate "Участковый не отвечает. Позвоните 102:" %}
+    {% for i in police_silent %}<a class="underline" href="{% url 'incidents:detail' i.code %}">{{ i.code }}</a>{% endfor %}
+  </div>
   {% endif %}
   {% if overdue_count %}
   <div class="col-span-2 flex items-center bg-white px-5 py-3">

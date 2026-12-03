@@ -172,6 +172,15 @@ REPORT_RATE_WINDOW = int(os.environ.get("REPORT_RATE_WINDOW", "600"))
 LOGIN_RATE_LIMIT = 5
 LOGIN_RATE_WINDOW = 900
 
+# Reporting requires a student account; the login is remembered on the phone.
+STUDENT_SESSION_AGE = 60 * 60 * 24 * 180
+
+# Seconds the police officer may stay silent before dispatchers are alerted.
+POLICE_ACK_DEADLINE_SECONDS = int(os.environ.get("POLICE_ACK_DEADLINE_SECONDS", "120"))
+
+# Robot dispatch is a simulator: seconds until a sent robot counts as arrived.
+ROBOT_SIM_TRAVEL_SECONDS = int(os.environ.get("ROBOT_SIM_TRAVEL_SECONDS", "30"))
+
 # Telegram notifications (optional)
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_TIMEOUT = 5

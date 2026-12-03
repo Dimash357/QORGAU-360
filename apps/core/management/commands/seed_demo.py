@@ -101,6 +101,7 @@ USERS = [
     ("security2", "Марат", "Ахметов", Role.SECURITY, False),
     ("medic", "Динара", "Касымова", Role.MEDICAL, False),
     ("student", "Алия", "Серикова", Role.STUDENT, False),
+    ("police", "Нурлан", "Сейтов", Role.POLICE, False),
 ]
 
 # floor, zone, category, final status, minutes ago, description, staff username
@@ -188,6 +189,7 @@ class Command(BaseCommand):
                 zone=zone,
                 qr_code=zone.qr_codes.first(),
                 location_confirmed=True,
+                reporter=users["student"],
                 description=description,
             ).incident
             incident.is_demo = True

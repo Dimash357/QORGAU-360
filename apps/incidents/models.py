@@ -112,6 +112,14 @@ class Incident(models.Model):
     reporter = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="reported_incidents"
     )
+    # Snapshot of the account's name at the time of the report; never typed by the reporter.
+    reporter_name = models.CharField(_("фамилия и имя заявителя"), max_length=310, blank=True, editable=False)
+    police_requested_at = models.DateTimeField(_("передано участковому"), null=True, blank=True)
+    police_ack_at = models.DateTimeField(_("участковый подтвердил"), null=True, blank=True)
+    police_escalated_at = models.DateTimeField(null=True, blank=True, editable=False)
+    police_officer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
     assigned_to = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -180,6 +188,8 @@ class IncidentEvent(models.Model):
         ASSIGNED = "assigned", _("Назначение")
         PRIORITY = "priority", _("Смена приоритета")
         COMMENT = "comment", _("Комментарий")
+        POLICE = "police", _("Участковый")
+        ROBOT = "robot", _("Робот")
 
     incident = models.ForeignKey(Incident, on_delete=models.CASCADE, related_name="events")
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
@@ -196,3 +206,23 @@ class IncidentEvent(models.Model):
 
     def __str__(self):
         return f"{self.incident.code}: {self.get_kind_display()}"
+
+
+class RobotMission(models.Model):
+    """A robot sent to an incident. Movement is simulated until real hardware is connected."""
+
+    incident = models.ForeignKey(Incident, on_delete=models.CASCADE, related_name="robot_missions")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    created_at = models.DateTimeField(default=timezone.now)
+    stopped_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    @property
+    def status_label(self) -> str:
+        if self.stopped_at:
+            return str(_("Отозван"))
+        if (timezone.now() - self.created_at).total_seconds() < settings.ROBOT_SIM_TRAVEL_SECONDS:
+            return str(_("Выехал"))
+        return str(_("На месте"))

@@ -16,5 +16,9 @@ urlpatterns = [
     path("dispatch/incidents/<str:code>/status/", views_dispatch.change_status, name="change_status"),
     path("dispatch/incidents/<str:code>/assign/", views_dispatch.assign, name="assign"),
     path("dispatch/incidents/<str:code>/priority/", views_dispatch.set_priority, name="set_priority"),
+    path("dispatch/incidents/<str:code>/police/", views_dispatch.police_handoff, name="police_handoff"),
+    path("dispatch/incidents/<str:code>/police/ack/", views_dispatch.police_ack, name="police_ack"),
+    path("dispatch/incidents/<str:code>/robot/", views_dispatch.robot_send, name="robot_send"),
+    path("dispatch/incidents/<str:code>/robot/stop/", views_dispatch.robot_stop, name="robot_stop"),
     path("dispatch/incidents/<str:code>/comment/", views_dispatch.comment, name="comment"),
 ]
