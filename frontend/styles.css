@@ -101,7 +101,10 @@
   .step-current .step-dot { @apply border-brand bg-brand text-white; }
 
   /* Rail navigation */
-  .rail-link { @apply flex flex-col items-center gap-1 rounded px-1 py-2 text-[11px] font-medium text-slate-400 transition-colors hover:text-white hover:bg-white/5; }
+  .rail-link { @apply flex min-w-[3.25rem] shrink-0 flex-col items-center gap-1 whitespace-nowrap rounded px-1 py-2 text-[11px] font-medium text-slate-400 transition-colors hover:text-white hover:bg-white/5; }
+  /* Phones: one row that scrolls sideways if a role has many sections, never wraps or hides one. */
+  .rail { scrollbar-width: none; }
+  .rail::-webkit-scrollbar { display: none; }
   .rail-link[aria-current="page"] { @apply text-white bg-white/10; }
   .rail-link .icon { @apply w-5 h-5; }
 
@@ -112,26 +115,53 @@
 
 /* Floor plan map (SVG) */
 .map svg { display: block; width: 100%; height: auto; }
-.map .zone rect { fill: #FFFFFF; stroke: #CBD5E1; stroke-width: 1.5; transition: fill 150ms; }
+.map-plan svg { max-height: 78vh; margin: 0 auto; }
+.map .zone .shape { fill: #FFFFFF; stroke: #CBD5E1; stroke-width: 1.5; transition: fill 150ms; }
 .map .zone text { fill: #475569; font-size: 15px; font-weight: 500; pointer-events: none; }
-.map .zone-corridor rect, .map .zone-hall rect { fill: #F1F5F9; }
-.map .zone-stairs rect { fill: url(#stairs); }
-.map .zone-service rect { fill: #F8FAFC; stroke-dasharray: 4 3; }
+.map .zone-corridor .shape, .map .zone-hall .shape { fill: #F1F5F9; }
+.map .zone-stairs .shape { fill: url(#stairs); }
+.map .zone-elevator .shape { fill: #F8FAFC; }
+.map .lift-mark { stroke: #CBD5E1; stroke-width: 1.2; pointer-events: none; }
+.map .zone-service .shape { fill: #F8FAFC; stroke-dasharray: 4 3; }
 .map .zone-service text { fill: #94A3B8; font-size: 13px; }
-.map .zone-medical rect { fill: #FEF2F2; stroke: #FCA5A5; }
+.map .zone-other .shape { fill: #F8FAFC; }
+.map .zone-medical .shape { fill: #FEF2F2; stroke: #FCA5A5; }
 .map .zone-medical text { fill: #B91C1C; font-weight: 600; }
-.map .zone-security rect { fill: #EFF6FF; stroke: #93C5FD; }
+.map .zone-security .shape { fill: #EFF6FF; stroke: #93C5FD; }
 .map .zone-security text { fill: #1D4ED8; font-weight: 600; }
-.map .zone-exit rect { fill: #16A34A; stroke: #15803D; }
+.map .zone-exit .shape { fill: #16A34A; stroke: #15803D; }
 .map .zone-exit text { fill: #FFFFFF; font-size: 13px; font-weight: 600; }
-.map .zone-safe rect { fill: #F0FDF4; stroke: #16A34A; stroke-dasharray: 6 4; }
+.map .zone-entrance .shape { fill: #1E293B; stroke: #1E293B; }
+.map .zone-entrance text { fill: #FFFFFF; font-size: 13px; font-weight: 600; }
+.map .zone-safe .shape { fill: #F0FDF4; stroke: #16A34A; stroke-dasharray: 6 4; }
 .map .zone-safe text { fill: #15803D; font-weight: 600; }
-.map .zone-alert-critical rect { fill: #FEE2E2; stroke: #DC2626; stroke-width: 2.5; }
-.map .zone-alert-high rect { fill: #FEF3C7; stroke: #F59E0B; stroke-width: 2.5; }
-.map .zone-alert-normal rect { fill: #DBEAFE; stroke: #2563EB; stroke-width: 2; }
-.map .zone-selected rect { stroke: #0F172A; stroke-width: 3; }
-.map .zone-blocked rect { fill: url(#blocked); stroke: #DC2626; stroke-width: 2.5; }
-.map a.zone:hover rect { fill: #E2E8F0; }
+/* Reconstructed plans: what a source confirms is drawn solid, guesses dashed. */
+.map .zone-acc-source .shape { stroke: #64748B; stroke-dasharray: none; }
+.map .zone-acc-source text { fill: #0F172A; font-size: 18px; font-weight: 600; }
+.map .zone-acc-approximate .shape { stroke: #94A3B8; stroke-dasharray: 7 5; }
+.map .zone-acc-approximate text { fill: #64748B; font-size: 14px; }
+.map .zone-entrance.zone-acc-source text, .map .zone-entrance text { fill: #FFFFFF; font-size: 13px; }
+.map .zone text.sublabel { fill: #64748B; font-size: 12px; font-weight: 500; }
+.map .zone-alert-critical .shape { fill: #FEE2E2; stroke: #DC2626; stroke-width: 2.5; stroke-dasharray: none; }
+.map .zone-alert-high .shape { fill: #FEF3C7; stroke: #F59E0B; stroke-width: 2.5; stroke-dasharray: none; }
+.map .zone-alert-normal .shape { fill: #DBEAFE; stroke: #2563EB; stroke-width: 2; stroke-dasharray: none; }
+.map .zone-selected .shape { stroke: #0F172A; stroke-width: 3; stroke-dasharray: none; }
+.map .zone-blocked .shape { fill: url(#blocked); stroke: #DC2626; stroke-width: 2.5; stroke-dasharray: none; }
+.map a.zone:hover .shape { fill: #E2E8F0; }
+.map .site { fill: #F6F8FA; }
+.map .site-label { fill: #94A3B8; font-size: 15px; font-weight: 500; letter-spacing: .02em; }
+.map .attribution { fill: #64748B; font-size: 12px; }
+.map .building-floor { fill: url(#nodata); }
+.map .building-wall { fill: none; stroke: #1E293B; stroke-width: 7; stroke-linejoin: round; pointer-events: none; }
+.map .north-arrow circle { fill: #FFFFFF; stroke: #CBD5E1; stroke-width: 1.5; }
+.map .north-arrow path { fill: #1E293B; }
+.map .north-arrow text { fill: #1E293B; font-size: 10px; font-weight: 700; }
+.map .scale-bar rect { fill: #FFFFFF; stroke: #1E293B; stroke-width: 1.5; }
+.map .scale-bar rect.scale-half { fill: #1E293B; }
+.map .scale-bar text { fill: #475569; font-size: 13px; }
+.map-source { @apply mt-3 rounded border border-warn-100 bg-warn-50 px-3 py-2 text-xs text-slate-700; }
+.map-source summary { @apply cursor-pointer font-medium text-warn-700; }
+.map-source p { @apply mt-1.5; }
 .map .qr-mark rect { fill: #0F172A; }
 .map .pin { cursor: pointer; outline: none; }
 .map .pin:focus-visible circle.core { stroke: #0F172A; stroke-width: 4; }
@@ -151,4 +181,59 @@
   .no-print { display: none !important; }
   body { background: #fff; }
 }
+.swatch-nodata { background: repeating-linear-gradient(45deg, #D5DDE6 0 1.5px, #EEF2F6 1.5px 6px); }
 .swatch-blocked { background: repeating-linear-gradient(45deg, #FCA5A5 0 3px, #FEF2F2 3px 6px); }
+
+/* Interactive map: search, zoom, layers */
+.map-tools { @apply mb-3 flex flex-wrap items-center gap-2; }
+.map-search { @apply relative flex min-w-0 flex-1 basis-52 items-center gap-2; }
+.map-search input { @apply h-9 w-full min-w-0 rounded border border-slate-300 bg-white px-3 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30; }
+.map-search-msg { @apply absolute -bottom-5 left-1 text-xs text-slate-500; }
+.map-zoom { @apply inline-flex overflow-hidden rounded border border-slate-300 bg-white; }
+.map-btn { @apply h-9 min-w-9 px-2 text-base font-semibold text-navy hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand; }
+.map-btn + .map-btn { @apply border-l border-slate-300; }
+.map-btn-text { @apply text-xs font-medium; }
+.map-layers { @apply flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600; }
+.map-layers label { @apply inline-flex cursor-pointer items-center gap-1.5; }
+.map-layers input { @apply h-3.5 w-3.5 accent-navy; }
+.map[data-zoomed] svg { cursor: grab; touch-action: none; }
+.map[data-panning] svg { cursor: grabbing; }
+.map.hide-pins .pin, .map.hide-qr .qr-mark, .map.hide-iot .iot, .map.hide-robot .robot { display: none; }
+.map .zone-found .shape { stroke: #2563EB; stroke-width: 4; stroke-dasharray: none; animation: zone-found 1.2s ease-in-out 3; }
+.map .zone-found-kept .shape { animation: none; }
+@keyframes zone-found { 50% { stroke-opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .map .zone-found .shape { animation: none; } }
+
+/* Charts (server-rendered SVG) */
+.chart text { font-size: 11px; }
+.chart-grid { stroke: #E2E8F0; stroke-width: 1; }
+.chart-axis { fill: #64748B; }
+.chart-line { fill: none; stroke: #2563EB; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-hit { fill: transparent; }
+.chart-hit:hover { fill: #2563EB; stroke: #FFFFFF; stroke-width: 2; }
+.chart-threshold { stroke-width: 1.5; stroke-dasharray: 6 4; }
+.chart-threshold-warn { stroke: #B45309; }
+.chart-threshold-alarm { stroke: #B91C1C; }
+.chart-threshold-label { fill: #475569; font-size: 11px; }
+.chart-bar { fill: #2563EB; }
+.chart-baseline { stroke: #94A3B8; stroke-width: 1; }
+rect.chart-hit:hover { fill: rgba(37,99,235,.06); stroke: none; }
+.chart-bar:hover { fill: #1D4ED8; }
+.chart-heat-0 { fill: #F1F5F9; } .chart-heat-1 { fill: #DBEAFE; } .chart-heat-2 { fill: #93C5FD; }
+.chart-heat-3 { fill: #3B82F6; } .chart-heat-4 { fill: #1D4ED8; }
+
+/* IoT device state dot */
+.device-state { @apply inline-block h-3 w-3 shrink-0 rounded-full ring-2 ring-white; }
+.device-ok { @apply bg-safe; } .device-warning { @apply bg-warn; } .device-alarm { @apply bg-alert; }
+.device-offline { @apply bg-slate-400; } .device-disabled { @apply bg-slate-200; }
+
+/* Map layers: IoT devices and robot */
+.map .iot circle.iot-core { stroke: #FFFFFF; stroke-width: 2.5; }
+.map .iot-ok circle.iot-core { fill: #16A34A; }
+.map .iot-warning circle.iot-core { fill: #F59E0B; }
+.map .iot-alarm circle.iot-core { fill: #DC2626; }
+.map .iot-offline circle.iot-core, .map .iot-disabled circle.iot-core { fill: #94A3B8; }
+.map .iot text { fill: #FFFFFF; font-size: 10px; font-weight: 700; pointer-events: none; }
+.map .robot circle.robot-core { fill: #0F172A; stroke: #60A5FA; stroke-width: 3; }
+.map .robot-path { fill: none; stroke: #60A5FA; stroke-width: 3; stroke-dasharray: 2 8; stroke-linecap: round; }
+.map .robot text { fill: #FFFFFF; font-size: 11px; font-weight: 700; pointer-events: none; }

@@ -1,0 +1,63 @@
+{% load i18n ui %}
+<div id="iot-body" hx-get="{% url 'iot:dashboard' %}" hx-trigger="every 10s" hx-swap="outerHTML" class="space-y-4">
+  {% if has_simulated %}
+  <p class="rounded border border-brand/30 bg-brand-50 px-4 py-2 text-sm text-brand-700" data-sim-note>{% icon "info" "w-4 h-4 inline -mt-0.5" %} {% translate "Часть устройств — симуляторы: их данные сгенерированы для демонстрации. Система не является сертифицированной системой пожарной сигнализации или сейсмического мониторинга." %}</p>
+  {% endif %}
+  <section class="panel grid grid-cols-2 sm:grid-cols-4 divide-x divide-slate-200">
+    <div class="p-4"><p class="text-2xl font-bold">{{ counts.total }}</p><p class="text-sm text-slate-500">{% translate "Устройств" %}</p></div>
+    <div class="p-4"><p class="text-2xl font-bold text-safe-700">{{ counts.online }}</p><p class="text-sm text-slate-500">{% translate "На связи" %}</p></div>
+    <div class="p-4"><p class="text-2xl font-bold {% if counts.alarm %}text-alert{% endif %}">{{ counts.alarm }}</p><p class="text-sm text-slate-500">{% translate "Тревога" %}</p></div>
+    <div class="p-4"><p class="text-2xl font-bold {% if counts.offline %}text-warn-700{% endif %}">{{ counts.offline }}</p><p class="text-sm text-slate-500">{% translate "Нет связи" %}</p></div>
+  </section>
+
+  <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
+    <section class="panel min-w-0">
+      <div class="panel-head"><h2 class="panel-title">{% translate "Устройства" %}</h2></div>
+      <ul class="divide-y divide-slate-100">
+        {% for d in devices %}
+        <li class="relative flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
+          <span class="device-state device-{{ d.state }}" aria-hidden="true"></span>
+          <div class="min-w-0 flex-1">
+            <a href="{% url 'iot:device' d.pk %}" class="font-semibold hover:underline after:absolute after:inset-0">{{ d.name }}</a>
+            {% if d.is_simulated %}<span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">{% translate "симулятор" %}</span>{% endif %}
+            <p class="text-sm text-slate-500 truncate">{{ d.get_kind_display }} · {{ d.zone.floor.label }} · {{ d.zone.name }}</p>
+          </div>
+          <div class="text-right text-sm">
+            <p class="font-semibold">{% if d.latest %}{{ d.latest.value|floatformat:2 }} {{ d.unit }}{% else %}—{% endif %}</p>
+            <p class="text-xs {% if d.state == 'offline' %}text-warn-700 font-semibold{% else %}text-slate-500{% endif %}">
+              {% if d.state == "offline" %}{% translate "нет связи" %}{% elif d.state == "alarm" %}{% translate "тревога" %}{% elif d.state == "warning" %}{% translate "предупреждение" %}{% elif d.state == "disabled" %}{% translate "выключено" %}{% else %}{% translate "норма" %}{% endif %}
+              {% if d.last_seen_at %}· {{ d.last_seen_at|ago }}{% endif %}{% if d.battery is not None %} · {{ d.battery }}%{% endif %}
+            </p>
+          </div>
+        </li>
+        {% empty %}
+        <li class="px-4 py-10 text-center text-sm text-slate-500">{% translate "Устройства не зарегистрированы. Администратор добавляет их в разделе «Данные» → «Устройства»." %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="panel min-w-0" aria-labelledby="alerts-title">
+      <div class="panel-head"><h2 id="alerts-title" class="panel-title">{% translate "Непроверенные события" %}</h2></div>
+      <ul class="divide-y divide-slate-100">
+        {% for a in alerts %}
+        <li class="px-4 py-3 text-sm">
+          <div class="flex items-start gap-2">
+            <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-full {% if a.level == 'alarm' %}bg-alert{% else %}bg-warn{% endif %}"></span>
+            <div class="min-w-0 flex-1">
+              <p class="font-semibold">{{ a.get_level_display }}: {{ a.device.name }}{% if a.device.is_simulated %} <span class="font-normal text-slate-500">({% translate "симуляция" %})</span>{% endif %}</p>
+              <p class="text-slate-600">{{ a.text }}{% if a.value is not None %} · {{ a.value|floatformat:2 }}{% endif %}</p>
+              <p class="text-xs text-slate-500">{{ a.device.zone.full_location }} · {{ a.created_at|date:"H:i:s" }}{% if a.incident %} · <a href="{% url 'incidents:detail' a.incident.code %}" class="font-semibold text-brand hover:underline">{{ a.incident.code }}</a>{% endif %}</p>
+            </div>
+            {% if can_ack %}
+            <form method="post" action="{% url 'iot:ack' a.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline">{% translate "Проверено" %}</button></form>
+            {% endif %}
+          </div>
+        </li>
+        {% empty %}
+        <li class="px-4 py-10 text-center text-sm text-slate-500">{% icon "circle-check" "w-5 h-5 mx-auto mb-1 text-safe" %}{% translate "Все события проверены." %}</li>
+        {% endfor %}
+      </ul>
+      <p class="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">{% translate "Сигнал датчика — повод проверить место, а не подтверждённая ЧС. Режим ЧС включает только диспетчер." %}</p>
+    </section>
+  </div>
+</div>

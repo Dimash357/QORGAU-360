@@ -1,0 +1,7 @@
+{% extends "layouts/staff.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Датчики" %} · QORGAU 360{% endblock %}
+{% block header %}<h1 class="text-lg">{% translate "IoT-датчики" %}</h1>{% endblock %}
+{% block content %}
+{% include "iot/_dashboard_body.html" %}
+{% endblock %}

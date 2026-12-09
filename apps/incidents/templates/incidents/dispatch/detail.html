@@ -24,8 +24,27 @@
       {% if incident.ai_priority %}
       <p class="mt-4 rounded bg-brand-50 px-3 py-2 text-sm text-brand-700"><span class="font-semibold">{% translate "Оценка ИИ" %}: {{ incident.get_ai_priority_display }}.</span> {{ incident.ai_reason }}</p>
       {% endif %}
+      {% with a=incident.ai_analysis %}{% if a %}
+      <div class="mt-4 rounded border border-brand/20 bg-white px-3 py-3 text-sm" data-ai-analysis>
+        <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-brand-700">{% icon "sparkles" "w-3.5 h-3.5" %}{% if a.source == "model" %}{% translate "Подсказка локальной модели" %}{% else %}{% translate "Подсказка по ключевым словам" %}{% endif %}</p>
+        {% if a.summary %}<p class="mt-1.5 font-medium">{{ a.summary }}</p>{% endif %}
+        <dl class="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+          {% if a.reasons %}<div><dt class="inline text-slate-500">{% translate "Признаки срочности" %}:</dt> <dd class="inline">{{ a.reasons|join:", " }}</dd></div>{% endif %}
+          {% if a.service %}<div><dt class="inline text-slate-500">{% translate "Кого привлечь" %}:</dt> <dd class="inline">{{ a.service }}</dd></div>{% endif %}
+          {% if suggested_category %}<div><dt class="inline text-slate-500">{% translate "Возможно, категория" %}:</dt> <dd class="inline font-semibold">{{ suggested_category }}</dd></div>{% endif %}
+        </dl>
+        {% if a.injection_suspected %}<p class="mt-2 rounded bg-warn-50 px-2 py-1 text-xs font-semibold text-warn-700">{% translate "В тексте есть похожие на команды фразы: ИИ не повышал по ним приоритет. Прочитайте описание сами." %}</p>{% endif %}
+        <p class="mt-2 text-xs text-slate-500">{% translate "Только подсказка: ИИ не закрывает обращения, не понижает приоритет, не управляет роботом и не включает режим ЧС." %}</p>
+      </div>
+      {% endif %}{% endwith %}
+      {% if incident.related_to %}
+      <p class="mt-4 rounded bg-slate-100 px-3 py-2 text-sm text-slate-700" data-related>{% translate "Возможный повтор обращения" %} <a class="font-semibold text-brand hover:underline" href="{% url 'incidents:detail' incident.related_to.code %}">{{ incident.related_to.code }}</a> — {% translate "то же место и категория. Помощь не отменяйте, пока не проверите." %}</p>
+      {% endif %}
+      {% with repeats=incident.related_reports.all %}{% if repeats %}
+      <p class="mt-4 rounded bg-slate-100 px-3 py-2 text-sm text-slate-700">{% translate "Повторные сообщения об этом же" %}: {% for r in repeats %}<a class="font-semibold text-brand hover:underline" href="{% url 'incidents:detail' r.code %}">{{ r.code }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+      {% endif %}{% endwith %}
       {% if incident.is_overdue %}
-      <p class="mt-4 flex items-center gap-2 rounded bg-warn-100 px-3 py-2 text-sm font-semibold text-warn-700">{% icon "clock" "w-4 h-4" %}{% translate "Обращение не принято дольше 2 минут. Назначьте другого сотрудника или примите сами." %}</p>
+      <p class="mt-4 flex items-center gap-2 rounded bg-warn-100 px-3 py-2 text-sm font-semibold text-warn-700">{% icon "clock" "w-4 h-4" %}{% translate "Обращение не принято вовремя, смена оповещена. Назначьте другого сотрудника или примите сами." %}</p>
       {% endif %}
       <dl class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
         <div><dt class="text-slate-500">{% translate "Поступило" %}</dt><dd class="font-medium">{{ incident.created_at|date:"d.m H:i" }}</dd></div>
@@ -34,7 +53,7 @@
         <div><dt class="text-slate-500">{% translate "Ответственный" %}</dt><dd class="font-medium">{{ incident.assigned_to|default:"—" }}</dd></div>
       </dl>
       <div class="mt-5 border-t border-slate-100 pt-4">
-        <p class="mb-3 text-sm"><span class="text-slate-500">{% translate "Заявитель" %}:</span> <span class="font-semibold">{{ incident.reporter_name|default:"—" }}</span></p>
+        <p class="mb-3 text-sm"><span class="text-slate-500">{% translate "Заявитель" %}:</span> {% if incident.is_guest %}<span class="font-semibold text-warn-700">{% translate "Гость без входа — личность не подтверждена" %}</span>{% else %}<span class="font-semibold">{{ incident.reporter_name|default:"—" }}</span>{% endif %}</p>
         <h3 class="text-sm font-semibold">{% translate "Описание от заявителя" %}</h3>
         {% if incident.description %}<p class="mt-1 whitespace-pre-line text-slate-700">{{ incident.description }}</p>{% else %}<p class="mt-1 text-sm text-slate-500">{% translate "Заявитель не добавил описание." %}</p>{% endif %}
         {% if incident.contact_phone %}
@@ -161,7 +180,7 @@
       {% endif %}
     </section>
 
-    {% if can_manage %}
+    {% if can_manage and robots_enabled %}
     <section class="panel p-4">
       <h2 class="panel-title">{% translate "Робот (симулятор)" %}</h2>
       {% if robot_mission %}<p class="mt-2 text-sm">{% translate "Статус" %}: <span class="font-semibold">{{ robot_mission.status_label }}</span> <a class="text-brand underline" href="">{% translate "обновить" %}</a></p>{% endif %}

@@ -1,3 +1,4 @@
+from django.test import override_settings
 from datetime import timedelta
 
 from django.test import TestCase
@@ -54,6 +55,7 @@ class PoliceAndRobotTests(CleanCacheMixin, TestCase):
         self.incident.refresh_from_db()
         self.assertIsNone(self.incident.police_requested_at)
 
+    @override_settings(ROBOTS_ENABLED=True)  # robots are off in this release; code kept inactive
     def test_robot_send_and_release_on_close(self):
         self.dispatcher.post(self.url("robot_send"))
         other = make_incident(self.zone, "medical")

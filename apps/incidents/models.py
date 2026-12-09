@@ -90,6 +90,7 @@ class Incident(models.Model):
         QR = "qr", _("QR-код")
         WEB = "web", _("Веб-форма")
         CHECKIN = "checkin", _("Отметка в режиме ЧС")
+        SENSOR = "sensor", _("Датчик IoT")
 
     code = models.CharField(_("номер"), max_length=12, unique=True, default=generate_incident_code, editable=False)
     tracking_token_hash = models.CharField(max_length=64, unique=True, editable=False)
@@ -100,6 +101,8 @@ class Incident(models.Model):
     status = models.CharField(_("статус"), max_length=12, choices=Status.choices, default=Status.NEW)
     ai_priority = models.CharField(_("оценка ИИ"), max_length=10, choices=Priority.choices, blank=True, editable=False)
     ai_reason = models.CharField(max_length=200, blank=True, editable=False)
+    # Suggestions for the dispatcher (rules or local model): category, service, summary, reasons.
+    ai_analysis = models.JSONField(default=dict, blank=True, editable=False)
     source = models.CharField(_("источник"), max_length=10, choices=Source.choices, default=Source.QR)
 
     zone = models.ForeignKey(
@@ -119,6 +122,15 @@ class Incident(models.Model):
     police_requested_at = models.DateTimeField(_("передано участковому"), null=True, blank=True)
     police_ack_at = models.DateTimeField(_("участковый подтвердил"), null=True, blank=True)
     police_escalated_at = models.DateTimeField(null=True, blank=True, editable=False)
+    # Set once by the background worker when a new incident was not accepted in time.
+    overdue_escalated_at = models.DateTimeField(null=True, blank=True, editable=False)
+    # Reported without an account: identity is not confirmed, the dispatcher checks it first.
+    is_guest = models.BooleanField(_("гость без входа"), default=False, editable=False)
+    # A possible repeat of an earlier active report (same place, category and time window).
+    related_to = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="related_reports",
+        verbose_name=_("возможный повтор обращения"),
+    )
     police_officer = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
@@ -143,7 +155,10 @@ class Incident(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["status", "-created_at"])]
+        indexes = [
+            models.Index(fields=["status", "-created_at"]),
+            models.Index(fields=["zone", "category", "status"]),
+        ]
         verbose_name = _("обращение")
         verbose_name_plural = _("обращения")
 
@@ -192,6 +207,7 @@ class IncidentEvent(models.Model):
         COMMENT = "comment", _("Комментарий")
         POLICE = "police", _("Участковый")
         ROBOT = "robot", _("Робот")
+        ESCALATED = "escalated", _("Эскалация")
 
     incident = models.ForeignKey(Incident, on_delete=models.CASCADE, related_name="events")
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
@@ -214,6 +230,9 @@ class RobotMission(models.Model):
     """A robot sent to an incident. Movement is simulated until real hardware is connected."""
 
     incident = models.ForeignKey(Incident, on_delete=models.CASCADE, related_name="robot_missions")
+    robot = models.ForeignKey(
+        "robots.Robot", on_delete=models.SET_NULL, null=True, blank=True, related_name="missions"
+    )
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
     created_at = models.DateTimeField(default=timezone.now)
     stopped_at = models.DateTimeField(null=True, blank=True)

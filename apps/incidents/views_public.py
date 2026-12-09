@@ -1,4 +1,4 @@
-"""Pages for people asking for help. No account is required."""
+"""Pages for people asking for help. Students log in; guests may report in an emergency."""
 
 import base64
 import hashlib
@@ -79,22 +79,34 @@ def report(request, token=None):
     error = None
 
     # The surname comes from the account, so it cannot be made up on the form.
+    # Without an account a report is still accepted in "guest" mode: marked as
+    # unconfirmed for the dispatcher and held to a stricter limit per IP.
+    guest = False
     gate = None
     if not request.user.is_authenticated:
-        gate = "login"
+        wants_guest = (request.GET.get("guest") or request.POST.get("guest")) == "1"
+        if wants_guest and settings.GUEST_REPORTS_ENABLED:
+            guest = True
+        else:
+            gate = "login"
     elif not request.user.last_name.strip():
         gate = "no_surname"
     if gate:
         return render(
             request,
             "incidents/public/login_required.html",
-            {"gate": gate, "qr": qr},
+            {"gate": gate, "qr": qr, "guest_enabled": settings.GUEST_REPORTS_ENABLED},
             status=403 if request.method == "POST" else 200,
         )
 
     if request.method == "POST":
         form = ReportForm(request.POST, zones=zones)
-        if rate_limited(f"report:{client_ip(request)}", settings.REPORT_RATE_LIMIT, settings.REPORT_RATE_WINDOW):
+        limited = rate_limited(f"report:{client_ip(request)}", settings.REPORT_RATE_LIMIT, settings.REPORT_RATE_WINDOW)
+        if guest and not limited:
+            limited = rate_limited(
+                f"guest-report:{client_ip(request)}", settings.GUEST_REPORT_RATE_LIMIT, settings.REPORT_RATE_WINDOW
+            )
+        if limited:
             error = "rate_limited"
         elif form.is_valid() and not form.is_spam:
             data = form.cleaned_data
@@ -112,7 +124,8 @@ def report(request, token=None):
                     location_note=data["location_note"],
                     description=data["description"],
                     contact_phone=data["contact_phone"],
-                    reporter=request.user,
+                    reporter=None if guest else request.user,
+                    is_guest=guest,
                     source=Incident.Source.QR if qr else Incident.Source.WEB,
                     emergency_event=active_event,
                     submission_key=key,
@@ -150,6 +163,7 @@ def report(request, token=None):
             "selected_category": form["category"].value(),
             "error": error,
             "recent_reports": _recent_reports(request),
+            "guest": guest,
         },
         status=429 if error == "rate_limited" else 200,
     )

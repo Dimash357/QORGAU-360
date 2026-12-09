@@ -1,0 +1,95 @@
+{% extends "layouts/staff.html" %}
+{% load i18n ui l10n %}
+{% block title %}{% translate "Аналитика" %} · QORGAU 360{% endblock %}
+{% block header %}
+<div class="flex w-full flex-wrap items-center gap-3">
+  <h1 class="text-lg">{% translate "Аналитика" %}</h1>
+  <form method="get" class="ml-auto flex flex-wrap items-center gap-2">
+    <label class="sr-only" for="period">{% translate "Период" %}</label>
+    <select id="period" name="days" class="field h-9 w-auto py-0">{% for v, l in periods %}<option value="{{ v }}" {% if days|stringformat:"s" == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <label class="sr-only" for="demo">{% translate "Данные" %}</label>
+    <select id="demo" name="demo" class="field h-9 w-auto py-0"><option value="1" {% if include_demo %}selected{% endif %}>{% translate "Все данные" %}</option><option value="0" {% if not include_demo %}selected{% endif %}>{% translate "Без демо-данных" %}</option></select>
+    <button class="btn btn-sm btn-outline">{% translate "Показать" %}</button>
+    <a href="{% url 'analytics:export' %}?days={{ days }}&amp;demo={% if include_demo %}1{% else %}0{% endif %}" class="btn btn-sm btn-dark">{% icon "download" "w-4 h-4" %}CSV</a>
+  </form>
+</div>
+{% endblock %}
+{% block content %}
+<div class="space-y-4">
+  {% if demo_count %}
+  <p class="rounded border border-warn/40 bg-warn-50 px-4 py-2 text-sm text-warn-700" data-demo-note>{% blocktranslate count n=demo_count %}В выборке {{ n }} демонстрационное обращение: это сгенерированные данные, а не статистика реального кампуса.{% plural %}В выборке {{ n }} демонстрационных обращений: это сгенерированные данные, а не статистика реального кампуса.{% endblocktranslate %}</p>
+  {% endif %}
+
+  <section class="panel grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 divide-x divide-y xl:divide-y-0 divide-slate-200">
+    <div class="p-4"><p class="text-2xl font-bold tabular-nums">{{ total }}</p><p class="text-sm text-slate-500">{% translate "Обращений" %}</p></div>
+    <div class="p-4"><p class="text-2xl font-bold tabular-nums">{{ active }}</p><p class="text-sm text-slate-500">{% translate "Активных" %}</p></div>
+    <div class="p-4"><p class="text-2xl font-bold tabular-nums">{{ resolved }}<span class="text-base font-medium text-slate-400"> / {{ cancelled }}</span></p><p class="text-sm text-slate-500">{% translate "Завершено / без выезда" %}</p></div>
+    <div class="p-4"><p class="text-2xl font-bold tabular-nums {% if overdue %}text-warn-700{% endif %}">{{ overdue }}</p><p class="text-sm text-slate-500">{% translate "Принято позже срока" %}</p></div>
+    <div class="p-4"><p class="text-2xl font-bold tabular-nums">{% if reaction.n %}{{ reaction.median|seconds }}{% else %}—{% endif %}</p><p class="text-sm text-slate-500">{% translate "Медиана реакции" %}{% if reaction.n %} · {% translate "сред." %} {{ reaction.mean|seconds }}{% endif %}</p></div>
+    <div class="p-4"><p class="text-2xl font-bold tabular-nums">{% if processing.n %}{{ processing.median|seconds }}{% else %}—{% endif %}</p><p class="text-sm text-slate-500">{% translate "Медиана обработки" %}{% if processing.n %} · {% translate "сред." %} {{ processing.mean|seconds }}{% endif %}</p></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2 class="panel-title">{% if days == 1 %}{% translate "Обращения по часам" %}{% else %}{% translate "Обращения по дням" %}{% endif %}</h2></div>
+    <div class="p-4">
+      {% with c=dynamics_chart %}
+      {% if c.empty %}<p class="py-8 text-center text-sm text-slate-500">{% translate "Нет обращений за период." %}</p>{% else %}
+      {% localize off %}<svg viewBox="0 0 {{ c.width }} {{ c.height }}" class="chart h-auto w-full" role="img" aria-label="{% translate 'Динамика обращений' %}">
+        {% for g in c.grid %}<line class="chart-grid" x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ g.y }}" y2="{{ g.y }}"/><text class="chart-axis" x="{{ c.left|add:'-6' }}" y="{{ g.y }}" text-anchor="end" dominant-baseline="middle">{{ g.label }}</text>{% endfor %}
+        <line class="chart-baseline" x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ c.baseline }}" y2="{{ c.baseline }}"/>
+        {% for b in c.bars %}<g>{% if b.path %}<path class="chart-bar" d="{{ b.path }}"/>{% endif %}<rect class="chart-hit" x="{{ b.x|add:'-4' }}" y="10" width="{{ b.w|add:'8' }}" height="{{ c.baseline|add:'-10' }}"><title>{{ b.label }}: {{ b.value }}</title></rect>{% if b.show_label %}<text class="chart-axis" x="{{ b.cx }}" y="{{ c.label_y }}" text-anchor="middle">{{ b.label }}</text>{% endif %}</g>{% endfor %}
+      </svg>{% endlocalize %}
+      {% endif %}
+      {% endwith %}
+      <details class="mt-2 text-sm"><summary class="cursor-pointer text-slate-600">{% translate "Таблица" %}</summary>
+        <table class="mt-2 w-full"><tbody class="divide-y divide-slate-100">{% for d in dynamics %}<tr><td class="py-1 text-slate-500">{{ d.label }}</td><td class="py-1 text-right font-medium tabular-nums">{{ d.value }}</td></tr>{% endfor %}</tbody></table>
+      </details>
+    </div>
+  </section>
+
+  <div class="grid gap-4 lg:grid-cols-3 [&>*]:min-w-0">
+    <section class="panel"><div class="panel-head"><h2 class="panel-title">{% translate "По категориям" %}</h2></div><div class="p-4">{% include "analytics/_hbars.html" with rows=category_rows %}</div></section>
+    <section class="panel"><div class="panel-head"><h2 class="panel-title">{% translate "По этажам" %}</h2></div><div class="p-4">{% include "analytics/_hbars.html" with rows=floor_rows %}</div></section>
+    <section class="panel"><div class="panel-head"><h2 class="panel-title">{% translate "Нагрузка на сотрудников" %}</h2></div><div class="p-4">{% include "analytics/_hbars.html" with rows=staff_rows %}</div></section>
+  </div>
+
+  <section class="panel overflow-x-auto">
+    <div class="panel-head"><h2 class="panel-title">{% translate "Когда поступают обращения" %}</h2><span class="text-xs text-slate-500">{% translate "день недели × час, местное время" %}</span></div>
+    <div class="p-4">
+      {% localize off %}<svg viewBox="0 0 {{ heat.width }} {{ heat.height }}" class="chart h-auto w-full max-w-[820px] min-w-[560px]" role="img" aria-label="{% translate 'Тепловая карта обращений' %}">
+        {% for row in heat.rows %}
+        <text class="chart-axis" x="26" y="{{ row.label_y }}" text-anchor="end">{{ row.label }}</text>
+        {% for cell in row.cells %}<rect x="{{ cell.x }}" y="{{ cell.y }}" width="20" height="20" rx="3" class="chart-heat-{{ cell.step }}"><title>{{ row.label }}, {{ cell.col }}:00 — {{ cell.value }}</title></rect>{% endfor %}
+        {% endfor %}
+        {% for h in heat.hour_labels %}<text class="chart-axis" x="{{ h.x }}" y="{{ heat.hour_y }}" text-anchor="middle">{{ h.label }}</text>{% endfor %}
+      </svg>{% endlocalize %}
+      <p class="mt-2 flex items-center gap-2 text-xs text-slate-500">{% translate "меньше" %}<svg viewBox="0 0 110 14" class="h-3.5 w-[110px]" aria-hidden="true">{% for l in heat.legend %}<rect x="{{ l.x }}" width="20" height="14" rx="3" class="chart-heat-{{ l.step }}"/>{% endfor %}</svg>{% translate "больше" %} · {% translate "максимум" %}: {{ heat.peak }}</p>
+    </div>
+  </section>
+
+  <div class="grid gap-4 lg:grid-cols-3 [&>*]:min-w-0">
+    <section class="panel"><div class="panel-head"><h2 class="panel-title">{% translate "Частые места" %}</h2></div><div class="p-4">{% include "analytics/_hbars.html" with rows=top_zones %}</div></section>
+    <section class="panel p-4">
+      <h2 class="panel-title">{% translate "Режим ЧС за период" %}</h2>
+      <dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
+        <div><dt class="text-slate-500">{% translate "Учения" %}</dt><dd class="text-xl font-bold">{{ emergency.drills }}</dd></div>
+        <div><dt class="text-slate-500">{% translate "Реальные ЧС" %}</dt><dd class="text-xl font-bold">{{ emergency.real }}</dd></div>
+        <div><dt class="text-slate-500">{% translate "Отметок «в безопасности»" %}</dt><dd class="text-xl font-bold text-safe-700">{{ emergency.safe }}</dd></div>
+        <div><dt class="text-slate-500">{% translate "Запросов помощи" %}</dt><dd class="text-xl font-bold">{{ emergency.need_help }}</dd></div>
+      </dl>
+      <a href="{% url 'emergency:history' %}" class="mt-3 inline-block text-sm font-medium text-brand hover:underline">{% translate "История и отчёты" %}</a>
+    </section>
+    <section class="panel p-4">
+      <h2 class="panel-title">{% translate "IoT сейчас и за период" %}</h2>
+      <dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
+        <div><dt class="text-slate-500">{% translate "На связи" %}</dt><dd class="text-xl font-bold">{{ iot.online }} / {{ iot.devices }}</dd></div>
+        <div><dt class="text-slate-500">{% translate "Из них симуляторы" %}</dt><dd class="text-xl font-bold">{{ iot.simulated }}</dd></div>
+        <div><dt class="text-slate-500">{% translate "События датчиков" %}</dt><dd class="text-xl font-bold">{{ iot.alerts }}</dd></div>
+        <div><dt class="text-slate-500">{% translate "Тревоги" %}</dt><dd class="text-xl font-bold">{{ iot.alarms }}</dd></div>
+      </dl>
+      <a href="{% url 'iot:dashboard' %}" class="mt-3 inline-block text-sm font-medium text-brand hover:underline">{% translate "Открыть датчики" %}</a>
+    </section>
+  </div>
+  <p class="text-xs text-slate-500">{% translate "Все показатели посчитаны по записям системы за выбранный период. Время реакции — от поступления до принятия; обработки — от поступления до завершения с выездом." %}</p>
+</div>
+{% endblock %}

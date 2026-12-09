@@ -1,4 +1,7 @@
 from django.conf import settings
+from django.contrib.auth import get_user_model, logout
+from django.contrib.auth.decorators import login_required
+from django.db.models import F
 from django.contrib.auth.views import LoginView
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -57,3 +60,18 @@ def set_duty(request):
     request.user.save(update_fields=["on_duty"])
     log_action("duty.on" if request.user.on_duty else "duty.off", request=request, actor=request.user, target=f"user:{request.user.pk}")
     return redirect("incidents:dashboard")
+
+
+def revoke_sessions(user) -> None:
+    """End every session of the user on every device."""
+    get_user_model().objects.filter(pk=user.pk).update(session_epoch=F("session_epoch") + 1)
+
+
+@login_required
+@require_POST
+def logout_everywhere(request):
+    user = request.user
+    revoke_sessions(user)
+    log_action("auth.logout_everywhere", request=request, actor=user, target=f"user:{user.pk}")
+    logout(request)
+    return redirect("accounts:login")

@@ -1,5 +1,7 @@
 from django.urls import path
 
+from apps.robots.guard import robots_enabled
+
 from . import views_dispatch, views_public
 
 app_name = "incidents"
@@ -18,7 +20,7 @@ urlpatterns = [
     path("dispatch/incidents/<str:code>/priority/", views_dispatch.set_priority, name="set_priority"),
     path("dispatch/incidents/<str:code>/police/", views_dispatch.police_handoff, name="police_handoff"),
     path("dispatch/incidents/<str:code>/police/ack/", views_dispatch.police_ack, name="police_ack"),
-    path("dispatch/incidents/<str:code>/robot/", views_dispatch.robot_send, name="robot_send"),
-    path("dispatch/incidents/<str:code>/robot/stop/", views_dispatch.robot_stop, name="robot_stop"),
+    path("dispatch/incidents/<str:code>/robot/", robots_enabled(views_dispatch.robot_send), name="robot_send"),
+    path("dispatch/incidents/<str:code>/robot/stop/", robots_enabled(views_dispatch.robot_stop), name="robot_stop"),
     path("dispatch/incidents/<str:code>/comment/", views_dispatch.comment, name="comment"),
 ]

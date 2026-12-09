@@ -1,0 +1,26 @@
+{% extends "layouts/staff.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "История режима ЧС" %} · QORGAU 360{% endblock %}
+{% block header %}<div class="flex items-center gap-3"><a href="{% url 'emergency:control' %}" class="btn btn-sm btn-ghost px-2" aria-label="{% translate 'К режиму ЧС' %}">{% icon "arrow-left" %}</a><h1 class="text-lg">{% translate "История режима ЧС" %}</h1></div>{% endblock %}
+{% block content %}
+<section class="panel max-w-4xl overflow-x-auto">
+  <table class="w-full text-sm">
+    <thead class="text-left text-xs text-slate-500 border-b border-slate-200">
+      <tr><th class="px-4 py-3 font-medium">{% translate "Событие" %}</th><th class="px-4 py-3 font-medium">{% translate "Начало" %}</th><th class="px-4 py-3 font-medium">{% translate "Длительность" %}</th><th class="px-4 py-3 font-medium text-right">{% translate "Отметок" %}</th><th class="px-4 py-3 font-medium text-right">{% translate "Обращений" %}</th></tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for e in events %}
+      <tr class="hover:bg-slate-50">
+        <td class="px-4 py-3"><a href="{% url 'emergency:report' e.pk %}" class="font-semibold text-brand hover:underline">{{ e.title }}</a>{% if e.is_active %} <span class="ml-1 rounded bg-alert-100 px-1.5 py-0.5 text-xs font-semibold text-alert-700">{% translate "идёт" %}</span>{% endif %}{% if e.is_demo %} <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">{% translate "демо" %}</span>{% endif %}</td>
+        <td class="px-4 py-3 whitespace-nowrap">{{ e.started_at|date:"d.m.Y H:i" }}</td>
+        <td class="px-4 py-3 whitespace-nowrap">{{ e.started_at|duration:e.ended_at }}</td>
+        <td class="px-4 py-3 text-right">{{ e.checkin_count }}</td>
+        <td class="px-4 py-3 text-right">{{ e.incident_count }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">{% translate "Режим ЧС ещё не включали." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

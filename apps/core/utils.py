@@ -1,9 +1,29 @@
+import ipaddress
+
+from django.conf import settings
 from django.core.cache import cache
 
 
 def client_ip(request) -> str:
-    # REMOTE_ADDR only: X-Forwarded-For is client-controlled unless a trusted proxy rewrites it.
-    return request.META.get("REMOTE_ADDR", "")
+    """Address used for rate limits.
+
+    By default REMOTE_ADDR only: X-Forwarded-For is client-controlled. Behind N reverse
+    proxies that each append to X-Forwarded-For, set TRUSTED_PROXY_COUNT=N: the address
+    added by the outermost trusted proxy is used, and anything a client prepended is ignored.
+    """
+    remote = request.META.get("REMOTE_ADDR", "")
+    count = getattr(settings, "TRUSTED_PROXY_COUNT", 0)
+    if count <= 0:
+        return remote
+    hops = [h.strip() for h in request.META.get("HTTP_X_FORWARDED_FOR", "").split(",") if h.strip()]
+    if len(hops) < count:
+        return remote
+    candidate = hops[-count]
+    try:
+        ipaddress.ip_address(candidate)
+    except ValueError:
+        return remote
+    return candidate
 
 
 def rate_limited(key: str, limit: int, window: int) -> bool:

@@ -1,0 +1,13 @@
+{% load l10n i18n %}
+{% localize off %}{% if chart.empty %}
+<p class="py-8 text-center text-sm text-slate-500">{% translate "Нет данных за выбранный период." %}</p>
+{% else %}
+<svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" class="chart w-full h-auto" role="img" aria-label="{{ label }}">
+  {% for g in chart.gridlines %}<line class="chart-grid" x1="{{ chart.plot.left }}" x2="{{ chart.plot.right }}" y1="{{ g.y }}" y2="{{ g.y }}"/><text class="chart-axis" x="{{ chart.plot.left|add:'-6' }}" y="{{ g.y }}" text-anchor="end" dominant-baseline="middle">{{ g.label }}</text>{% endfor %}
+  {% for t in chart.thresholds %}<line class="chart-threshold chart-threshold-{{ t.cls }}" x1="{{ chart.plot.left }}" x2="{{ chart.plot.right }}" y1="{{ t.y }}" y2="{{ t.y }}"/><text class="chart-threshold-label" x="{{ chart.plot.right }}" y="{{ t.y }}" dy="-4" text-anchor="end">{{ t.label }}</text>{% endfor %}
+  <polyline class="chart-line" points="{{ chart.points }}"/>
+  {% for d in chart.dots %}<circle class="chart-hit" cx="{{ d.x }}" cy="{{ d.y }}" r="7"><title>{{ d.label }}</title></circle>{% endfor %}
+  {% for x in chart.x_labels %}<text class="chart-axis" x="{{ x.x }}" y="{{ chart.height|add:'-6' }}" text-anchor="middle">{{ x.label }}</text>{% endfor %}
+</svg>
+{% endif %}
+{% endlocalize %}

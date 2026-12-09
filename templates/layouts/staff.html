@@ -4,16 +4,23 @@
 {% block body %}
 {% with section=request.resolver_match.namespace %}
 <div class="min-h-screen md:pl-20">
-  <nav class="no-print fixed z-40 bottom-0 inset-x-0 md:inset-y-0 md:left-0 md:right-auto md:w-20 bg-navy flex md:flex-col items-center md:py-4 px-2 md:px-2 gap-1 h-16 md:h-auto" aria-label="{% translate 'Разделы' %}">
+  <nav class="rail no-print fixed z-40 bottom-0 inset-x-0 md:inset-y-0 md:left-0 md:right-auto md:w-20 bg-navy flex md:flex-col items-center md:py-4 px-2 md:px-2 gap-1 h-16 md:h-auto overflow-x-auto md:overflow-x-visible" aria-label="{% translate 'Разделы' %}">
     <a href="{% url 'incidents:dashboard' %}" class="hidden md:flex mb-5" aria-label="QORGAU 360">
       <svg viewBox="0 0 32 32" class="w-9 h-9" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="#60A5FA" stroke-width="3.5" stroke-dasharray="21.13 4" transform="rotate(-84 16 16)"/><circle cx="16" cy="16" r="4.5" fill="#DC2626"/></svg>
     </a>
     <a href="{% url 'incidents:dashboard' %}" class="rail-link flex-1 md:flex-none md:w-full" {% if section == 'incidents' %}aria-current="page"{% endif %}>{% icon "layout-dashboard" %}{% translate "Пульт" %}</a>
     {% if request.user.role != "police" %}
     <a href="{% url 'emergency:control' %}" class="rail-link flex-1 md:flex-none md:w-full relative" {% if section == 'emergency' %}aria-current="page"{% endif %}>
-      {% icon "activity" %}{% translate "Режим ЧС" %}
+      {% icon "activity" %}<span class="md:hidden">{% translate "ЧС" %}</span><span class="hidden md:inline">{% translate "Режим ЧС" %}</span>
       {% if active_emergency %}<span class="absolute top-1.5 right-1/2 translate-x-4 w-2 h-2 rounded-full bg-alert ring-2 ring-navy"></span>{% endif %}
     </a>
+    {% endif %}
+    {% if request.user.role != "police" %}
+    <a href="{% url 'iot:dashboard' %}" class="rail-link flex-1 md:flex-none md:w-full" {% if section == 'iot' %}aria-current="page"{% endif %}>{% icon "cpu" %}{% translate "Датчики" %}</a>
+    {% endif %}
+    {% if request.user.is_coordinator %}
+    <a href="{% url 'analytics:dashboard' %}" class="rail-link flex-1 md:flex-none md:w-full" {% if section == 'analytics' %}aria-current="page"{% endif %}>{% icon "chart-column" %}{% translate "Аналитика" %}</a>
+    {% if robots_enabled %}<a href="{% url 'robots:fleet' %}" class="rail-link flex-1 md:flex-none md:w-full" {% if section == 'robots' %}aria-current="page"{% endif %}>{% icon "bot" %}{% translate "Роботы" %}</a>{% endif %}
     {% endif %}
     {% if request.user.role == "admin" %}
     <a href="{% url 'campus:overview' %}" class="rail-link flex-1 md:flex-none md:w-full" {% if section == 'campus' %}aria-current="page"{% endif %}>{% icon "qr-code" %}{% translate "QR и зоны" %}</a>
@@ -32,10 +39,10 @@
   </nav>
 
   {% if active_emergency %}
-  <div class="bg-alert text-white text-sm">
+  <div class="{% if active_emergency.is_drill %}bg-warn-700{% else %}bg-alert{% endif %} text-white text-sm">
     <div class="px-4 lg:px-6 h-10 flex items-center gap-2">
       {% icon "triangle-alert" "w-4 h-4" %}
-      <span class="font-semibold">{% if active_emergency.is_drill %}{% translate "Учебная тревога: режим землетрясения" %}{% else %}{% translate "Включён режим землетрясения" %}{% endif %}</span>
+      <span class="font-semibold">{{ active_emergency.title }}</span>
       <span class="opacity-80 hidden sm:inline">· {% translate "с" %} {{ active_emergency.started_at|date:"H:i" }}</span>
       {% if request.user.role != "police" %}<a href="{% url 'emergency:control' %}" class="ml-auto underline underline-offset-4">{% translate "Управление" %}</a>{% endif %}
     </div>
@@ -45,6 +52,7 @@
   <header class="no-print border-b border-slate-200 bg-white">
     <div class="px-4 lg:px-6 h-16 flex items-center gap-4">
       <div class="min-w-0 flex-1">{% block header %}{% endblock %}</div>
+      {% if demo_mode and request.user.is_coordinator %}<a href="{% url 'demo' %}" class="btn btn-sm btn-ghost shrink-0" title="{% translate 'Демо-сценарий' %}">{% icon "presentation" "h-4 w-4" %}<span class="hidden lg:inline">{% translate "Демо" %}</span><span class="sr-only lg:hidden">{% translate "Демо-сценарий" %}</span></a>{% endif %}
       <div class="hidden sm:flex items-center gap-3 text-right">
         <div class="leading-tight">
           <p class="text-sm font-semibold">{{ request.user }}</p>

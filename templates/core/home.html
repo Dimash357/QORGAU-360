@@ -16,7 +16,10 @@
 {% include "includes/emergency_numbers.html" with extra_class="mt-8" %}
 
 {% if user.is_authenticated %}
-<form method="post" action="{% url 'accounts:logout' %}" class="mt-10 text-center text-sm text-slate-500">{% csrf_token %}{{ user }} · <button class="font-medium underline">{% translate "Выйти" %}</button></form>
+<div class="mt-10 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-slate-500">
+  <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}{{ user }} · <button class="font-medium underline">{% translate "Выйти" %}</button></form>
+  <form method="post" action="{% url 'accounts:logout_everywhere' %}" data-confirm="{% translate 'Выйти на всех телефонах и компьютерах?' %}">{% csrf_token %}<button class="font-medium underline">{% translate "Выйти на всех устройствах" %}</button></form>
+</div>
 {% else %}
 <p class="mt-10 text-center text-sm"><a href="{% url 'accounts:login' %}" class="font-medium text-slate-500 hover:text-navy">{% translate "Войти" %}</a></p>
 {% endif %}

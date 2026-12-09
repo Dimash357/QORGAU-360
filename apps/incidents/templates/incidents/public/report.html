@@ -20,8 +20,16 @@
 <div class="mb-4 rounded-lg border border-alert/30 bg-alert-50 p-4 text-sm text-alert-700" role="alert">{% translate "Не удалось отправить форму. Обновите страницу и попробуйте снова." %}</div>
 {% endif %}
 
+{% if guest %}
+<div class="mb-4 rounded-lg border border-warn/40 bg-warn-50 p-4 text-sm text-warn-700" data-guest-banner>
+  <p class="font-semibold">{% translate "Обращение без входа" %}</p>
+  <p class="mt-1">{% translate "Диспетчер увидит, что заявитель не подтверждён. Оставьте телефон, чтобы с вами могли связаться." %}</p>
+</div>
+{% endif %}
+
 <form method="post" data-report-form>
   {% csrf_token %}
+  {% if guest %}<input type="hidden" name="guest" value="1">{% endif %}
   {{ form.submission_key }}
   <div class="absolute -left-[9999px]" aria-hidden="true">
     <label for="{{ form.website.id_for_label }}">Не заполняйте это поле</label>{{ form.website }}

@@ -1,5 +1,6 @@
 """Dispatcher panel. Every view requires a staff role; object access goes through policies."""
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
@@ -12,7 +13,9 @@ from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.permissions import incident_staff_required
 from apps.accounts.models import Role
-from apps.campus.maps import build_floor_map
+from apps.campus.maps import build_floor_map, search_index
+from apps.iot.services import floor_devices
+from apps.robots.services import robots_on_floor
 from apps.campus.models import Floor
 from apps.emergency.services import emergency_summary
 
@@ -88,6 +91,8 @@ def _feed_context(request) -> dict:
             floor,
             incidents=active_on_floor,
             blocked_zone_ids=summary["blocked_zone_ids"] if summary else (),
+            devices=floor_devices(floor) if user.role != Role.POLICE else None,
+            robots=robots_on_floor(floor) if user.is_coordinator and settings.ROBOTS_ENABLED else None,
         )
     floor_activity = dict(
         visible.filter(status__in=ACTIVE_STATUSES).values_list("zone__floor").annotate(n=Count("pk"))
@@ -102,6 +107,7 @@ def _feed_context(request) -> dict:
         "emergency": summary,
         "newest_new": newest_new,
         "police_silent": police_silent,
+        "map_search": search_index(floor.building) if floor is not None else [],
         "overdue_count": sum(1 for i in queue if i.is_overdue),
         "view_choices": DashboardFilterForm.VIEW_CHOICES,
         "category_choices": Category.choices,
@@ -157,6 +163,9 @@ def detail(request, code):
             "is_police": user.role == Role.POLICE,
             "police_available": services.police_on_duty().exists(),
             "robot_mission": incident.robot_missions.first(),
+            "suggested_category": Category(incident.ai_analysis["category"]).label
+            if (incident.ai_analysis or {}).get("category") in Category.values
+            and incident.ai_analysis["category"] != incident.category else "",
             "robot_block_reason": services.robot_block_reason(incident),
             "notifications": incident.notifications.select_related("recipient")[:10],
         },

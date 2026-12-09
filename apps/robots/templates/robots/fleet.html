@@ -1,0 +1,8 @@
+{% extends "layouts/staff.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Роботы" %} · QORGAU 360{% endblock %}
+{% block header %}<h1 class="text-lg">{% translate "Роботы" %}</h1>{% endblock %}
+{% block content %}
+<p class="mb-4 max-w-4xl rounded border border-brand/30 bg-brand-50 px-4 py-2 text-sm text-brand-700">{% icon "info" "w-4 h-4 inline -mt-0.5" %} {% translate "Сейчас работает симулятор: перемещение, заряд и прибытие рассчитываются, а не измеряются. Робот не выезжает при пожаре, землетрясении и в режиме ЧС, а команды даёт только диспетчер." %}</p>
+{% include "robots/_fleet.html" %}
+{% endblock %}

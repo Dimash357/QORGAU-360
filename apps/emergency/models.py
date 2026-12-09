@@ -14,6 +14,8 @@ class EmergencyEvent(models.Model):
 
     class Kind(models.TextChoices):
         EARTHQUAKE = "earthquake", _("Землетрясение")
+        FIRE = "fire", _("Пожар")
+        OTHER = "other", _("Другая ЧС")
 
     kind = models.CharField(_("тип"), max_length=16, choices=Kind.choices, default=Kind.EARTHQUAKE)
     is_drill = models.BooleanField(_("учебная тревога"), default=False)
@@ -26,6 +28,8 @@ class EmergencyEvent(models.Model):
     ended_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
+    conclusion = models.TextField(_("итог"), max_length=1000, blank=True)
+    is_demo = models.BooleanField(_("демонстрационные данные"), default=False)
 
     objects = EmergencyEventQuerySet.as_manager()
 
@@ -41,6 +45,31 @@ class EmergencyEvent(models.Model):
     @property
     def is_active(self) -> bool:
         return self.ended_at is None
+
+    @property
+    def title(self) -> str:
+        """Always says whether this is a drill, so a drill is never mistaken for a real event."""
+        if self.is_drill:
+            return _("Учебная тревога: %(kind)s") % {"kind": self.get_kind_display().lower()}
+        return _("Режим ЧС: %(kind)s") % {"kind": self.get_kind_display().lower()}
+
+    @property
+    def duration(self):
+        return (self.ended_at or timezone.now()) - self.started_at
+
+
+class EmergencyLogEntry(models.Model):
+    """Append-only timeline of an emergency event, for the final report."""
+
+    event = models.ForeignKey(EmergencyEvent, on_delete=models.CASCADE, related_name="log")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    text = models.CharField(max_length=300)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        verbose_name = _("запись журнала ЧС")
+        verbose_name_plural = _("журнал ЧС")
 
 
 class SafetyCheckin(models.Model):

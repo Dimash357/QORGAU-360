@@ -1,21 +1,65 @@
-{% load i18n static %}
-{% comment %}
+{% load l10n i18n static %}
+{% localize off %}{% comment %}
 SVG floor plan built from Zone records.
 Options: pin_target (element id for incident cards), zone_link_base (URL prefix for zone links).
+Floors with an outline are drawn as a building plan: walls, unknown areas hatched, scale bar and north arrow.
 {% endcomment %}
-<div class="map">
+<div class="map{% if floor_map.outline %} map-plan{% endif %}" data-map data-floor="{{ floor_map.floor.pk }}">
+  <div class="map-tools" data-map-tools hidden>
+    {% if map_search %}
+    <form class="map-search" role="search" data-map-search-form data-not-found="{% translate 'Не найдено на плане' %}">
+      <label for="map-search-{{ floor_map.floor.pk }}" class="sr-only">{% translate "Найти помещение" %}</label>
+      <input id="map-search-{{ floor_map.floor.pk }}" type="search" list="map-zones" placeholder="{% translate 'Кабинет или зона' %}" autocomplete="off" data-map-search>
+      <datalist id="map-zones">{% for z in map_search %}<option value="{{ z.name }} · {{ z.floor_label }}" data-zone-id="{{ z.pk }}" data-floor-id="{{ z.floor_id }}"></option>{% endfor %}</datalist>
+      <span class="map-search-msg" data-map-search-msg role="status" aria-live="polite"></span>
+    </form>
+    {% endif %}
+    <div class="map-zoom" role="group" aria-label="{% translate 'Масштаб' %}">
+      <button type="button" class="map-btn" data-map-zoom="in" aria-label="{% translate 'Приблизить' %}">+</button>
+      <button type="button" class="map-btn" data-map-zoom="out" aria-label="{% translate 'Отдалить' %}">−</button>
+      <button type="button" class="map-btn map-btn-text" data-map-zoom="reset">{% translate "Весь этаж" %}</button>
+    </div>
+    <fieldset class="map-layers">
+      <legend class="sr-only">{% translate "Слои карты" %}</legend>
+      <label><input type="checkbox" data-map-layer="pins" checked> {% translate "Обращения" %}</label>
+      <label><input type="checkbox" data-map-layer="qr" checked> QR</label>
+      {% if floor_map.devices is not None %}<label><input type="checkbox" data-map-layer="iot" checked> {% translate "Датчики" %}</label>{% endif %}
+      {% if floor_map.robots is not None %}<label><input type="checkbox" data-map-layer="robot" checked> {% translate "Робот" %}</label>{% endif %}
+    </fieldset>
+  </div>
   <svg viewBox="{{ floor_map.viewbox }}" role="img" aria-label="{% blocktranslate with floor=floor_map.floor %}План: {{ floor }}{% endblocktranslate %}">
     <defs>
       <pattern id="stairs" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#F1F5F9"/><path d="M0 6h12" stroke="#CBD5E1" stroke-width="2"/></pattern>
       <pattern id="blocked" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="#FEF2F2"/><rect width="6" height="14" fill="#FCA5A5"/></pattern>
+      <pattern id="nodata" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#EEF2F6"/><path d="M0 0v10" stroke="#D5DDE6" stroke-width="1.5"/></pattern>
     </defs>
-    {% for mz in floor_map.zones %}
-    {% if zone_link_base %}<a href="{{ zone_link_base }}?zone={{ mz.zone.pk }}#zone-{{ mz.zone.pk }}" class="zone zone-{{ mz.zone.kind }}{% if mz.alert_level %} zone-alert-{{ mz.alert_level }}{% endif %}{% if mz.is_blocked %} zone-blocked{% endif %}{% if mz.is_selected %} zone-selected{% endif %}">{% else %}<g class="zone zone-{{ mz.zone.kind }}{% if mz.alert_level %} zone-alert-{{ mz.alert_level }}{% endif %}{% if mz.is_blocked %} zone-blocked{% endif %}{% if mz.is_selected %} zone-selected{% endif %}" data-zone="{{ mz.zone.pk }}">{% endif %}
-      <title>{{ mz.zone.name }} — {{ mz.zone.get_kind_display }}{% if mz.is_blocked %} · {% translate "проход недоступен" %}{% endif %}{% if mz.has_qr %} · {% translate "есть QR-код" %}{% endif %}</title>
-      <rect x="{{ mz.zone.x }}" y="{{ mz.zone.y }}" width="{{ mz.zone.width }}" height="{{ mz.zone.height }}" rx="3"/>
-      {% if mz.show_label %}<text x="{{ mz.label_x }}" y="{{ mz.label_y }}" text-anchor="{% if mz.label_left %}start{% else %}middle{% endif %}">{{ mz.label }}</text>{% endif %}
-      {% if mz.has_qr %}<g class="qr-mark" transform="translate({{ mz.qr_x }} {{ mz.qr_y }})"><rect width="14" height="14" rx="2"/><path d="M3 3h3v3H3zM8 3h3v3H8zM3 8h3v3H3zM8 8h1.5v1.5H8zM9.5 9.5H11V11H9.5z" fill="#fff"/></g>{% endif %}
-    {% if zone_link_base %}</a>{% else %}</g>{% endif %}
+    {% if floor_map.outline %}
+    <rect class="site" x="0" y="0" width="{{ floor_map.floor.plan_width }}" height="{{ floor_map.floor.plan_height }}"/>
+    {% for label in floor_map.site_labels %}<text class="site-label" x="{{ label.x }}" y="{{ label.y }}" text-anchor="middle"{% if label.rotate %} transform="rotate({{ label.rotate }} {{ label.x }} {{ label.y }})"{% endif %}>{{ label.text }}</text>{% endfor %}
+    <polygon class="building-floor" points="{{ floor_map.outline }}"><title>{% translate "Планировка этой части этажа неизвестна" %}</title></polygon>
+    {% endif %}
+    {% for mz in floor_map.zones %}{% include "campus/_map_zone.html" %}{% endfor %}
+    {% if floor_map.outline %}
+    <polygon class="building-wall" points="{{ floor_map.outline }}"/>
+    {% endif %}
+    {% for mz in floor_map.overlay_zones %}{% include "campus/_map_zone.html" %}{% endfor %}
+    {% if floor_map.outline %}
+    {% if floor_map.building.plan_attribution %}<text class="attribution" x="{{ floor_map.floor.plan_width|add:'-16' }}" y="{{ floor_map.floor.plan_height|add:'-14' }}" text-anchor="end">{{ floor_map.building.plan_attribution }}</text>{% endif %}
+    {% if floor_map.north %}<g class="north-arrow" transform="translate({{ floor_map.north.x }} {{ floor_map.north.y }})" aria-hidden="true"><circle r="24"/><path d="M0 -17 L7 3 L0 0 L-7 3 Z"/><text y="17" text-anchor="middle">{% translate "С" %}</text></g>{% endif %}
+    {% if floor_map.scale %}<g class="scale-bar" aria-hidden="true"><rect x="{{ floor_map.scale.x }}" y="{{ floor_map.scale.y }}" width="{{ floor_map.scale.length }}" height="7"/><rect class="scale-half" x="{{ floor_map.scale.x }}" y="{{ floor_map.scale.y }}" width="{{ floor_map.scale.half_length }}" height="7"/><text x="{{ floor_map.scale.x }}" y="{{ floor_map.scale.text_y }}" text-anchor="middle">0</text><text x="{{ floor_map.scale.half }}" y="{{ floor_map.scale.text_y }}" text-anchor="middle">5</text><text x="{{ floor_map.scale.end }}" y="{{ floor_map.scale.text_y }}" text-anchor="middle">{{ floor_map.scale.label }}</text></g>{% endif %}
+    {% endif %}
+    {% for md in floor_map.devices %}
+    <a href="{% url 'iot:device' md.device.pk %}" class="iot iot-{{ md.device.state }}" aria-label="{{ md.device.name }}">
+      <title>{{ md.device.name }} · {{ md.device.get_kind_display }}{% if md.device.is_simulated %} · {% translate "симулятор" %}{% endif %}</title>
+      <circle class="iot-core" cx="{{ md.x }}" cy="{{ md.y }}" r="10"/><text x="{{ md.x }}" y="{{ md.y }}" dy="3.5" text-anchor="middle">{{ md.letter }}</text>
+    </a>
+    {% endfor %}
+    {% for r in floor_map.robots %}
+    <g class="robot" aria-label="{{ r.label }}">
+      <title>{{ r.label }}</title>
+      {% if r.path %}<polyline class="robot-path" points="{{ r.path }}"/>{% endif %}
+      <circle class="robot-core" cx="{{ r.x }}" cy="{{ r.y }}" r="13"/><text x="{{ r.x }}" y="{{ r.y }}" dy="4" text-anchor="middle">R</text>
+    </g>
     {% endfor %}
     {% for pin in floor_map.pins %}
     <g class="pin pin-{{ pin.incident.priority }}" {% if pin_target %}tabindex="0" role="button" hx-get="{% url 'incidents:card' pin.incident.code %}" hx-target="#{{ pin_target }}" hx-trigger="click"{% endif %} aria-label="{{ pin.incident.code }}: {{ pin.incident.get_category_display }}">
@@ -26,4 +70,12 @@ Options: pin_target (element id for incident cards), zone_link_base (URL prefix 
     </g>
     {% endfor %}
   </svg>
+  {% if floor_map.building.is_reconstruction %}
+  <details class="map-source">
+    <summary>{% translate "Схема восстановлена по открытым данным. Не используйте её для эвакуации." %}</summary>
+    <p>{% translate "Контур здания, входы и номера кабинетов взяты из открытых источников. Сплошной контур — помещение подтверждено источником, но его место на этаже условное. Пунктир — предположение. Штриховка — данных о планировке нет. При эвакуации следуйте официальным планам эвакуации на этажах и указаниям сотрудников." %}</p>
+    <p class="whitespace-pre-line">{{ floor_map.building.plan_sources }}</p>
+  </details>
+  {% endif %}
 </div>
+{% endlocalize %}

@@ -26,7 +26,7 @@
   <section class="panel min-w-0" aria-labelledby="map-title">
     <div class="panel-head">
       <h2 id="map-title" class="panel-title">{% translate "Карта корпуса" %}</h2>
-      <span class="text-xs text-slate-500">{% translate "Демонстрационный план" %}</span>
+      {% if floor_map.building.is_reconstruction %}<span class="text-xs text-warn-700">{% translate "Схема по открытым данным, не план эвакуации" %}</span>{% elif floor_map.building.is_demo %}<span class="text-xs text-slate-500">{% translate "Демонстрационный план" %}</span>{% endif %}
     </div>
     {% include "incidents/dispatch/_map_area.html" %}
     <div id="map-card" class="border-t border-slate-200 empty:hidden" aria-live="polite"></div>
@@ -40,7 +40,7 @@
         <input type="hidden" name="floor" value="{{ floor_map.floor.pk|default:'' }}" data-floor-input>
         <div class="segmented w-full overflow-x-auto" role="radiogroup" aria-label="{% translate 'Статус' %}">
           {% for value, label in view_choices %}
-          <label class="flex-1 justify-center !px-0"><input type="radio" name="view" value="{{ value }}" class="sr-only" {% if filters.view == value %}checked{% endif %}><span class="px-2 h-7 inline-flex items-center rounded-[4px] w-full justify-center whitespace-nowrap text-[13px]">{{ label }}</span></label>
+          <label class="relative flex-1 justify-center !px-0"><input type="radio" name="view" value="{{ value }}" class="sr-only" {% if filters.view == value %}checked{% endif %}><span class="px-2 h-7 inline-flex items-center rounded-[4px] w-full justify-center whitespace-nowrap text-[13px]">{{ label }}</span></label>
           {% endfor %}
         </div>
         <div class="flex gap-2">

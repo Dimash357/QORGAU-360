@@ -1,0 +1,14 @@
+{% load l10n i18n %}
+{% localize off %}{% if rows %}
+<ul class="space-y-2.5">
+  {% for r in rows %}
+  <li>
+    <div class="flex items-baseline justify-between gap-3 text-sm"><span class="min-w-0 truncate">{{ r.label }}{% if r.role %} <span class="text-xs text-slate-500">· {{ r.role }}</span>{% endif %}</span><span class="font-semibold tabular-nums">{{ r.value }}</span></div>
+    <svg viewBox="0 0 100 6" preserveAspectRatio="none" class="mt-1 h-1.5 w-full" role="img" aria-label="{{ r.label }}: {{ r.value }}"><title>{{ r.label }}: {{ r.value }}</title><rect width="100" height="6" rx="3" class="fill-slate-100"/>{% if r.length %}<rect width="{{ r.length }}" height="6" rx="3" class="chart-bar"/>{% endif %}</svg>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="py-6 text-center text-sm text-slate-500">{% translate "Нет данных за период." %}</p>
+{% endif %}
+{% endlocalize %}

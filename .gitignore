@@ -226,3 +226,6 @@ __marimo__/
 node_modules/
 staticfiles/
 media/
+
+# ESP32 example: local Wi-Fi and device key
+examples/esp32/**/secrets.h

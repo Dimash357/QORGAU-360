@@ -1,0 +1,11 @@
+{% load i18n %}
+<table class="w-full text-sm" data-floor-table>
+  <thead class="text-left text-xs text-slate-500"><tr><th class="px-4 py-2 font-medium">{% translate "Этаж" %}</th><th class="px-4 py-2 font-medium text-right">{% translate "В безопасности" %}</th><th class="px-4 py-2 font-medium text-right">{% translate "Нужна помощь" %}</th></tr></thead>
+  <tbody class="divide-y divide-slate-100">
+    {% for row in floors %}
+    <tr><td class="px-4 py-2">{% if row.floor is not None %}{% blocktranslate with n=row.floor %}{{ n }} этаж{% endblocktranslate %}{% else %}{% translate "Место не указано" %}{% endif %}</td><td class="px-4 py-2 text-right font-semibold text-safe-700">{{ row.safe }}</td><td class="px-4 py-2 text-right font-semibold {% if row.need_help %}text-alert-700{% endif %}">{{ row.need_help }}</td></tr>
+    {% empty %}
+    <tr><td colspan="3" class="px-4 py-6 text-center text-slate-500">{% translate "Отметок пока нет." %}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>

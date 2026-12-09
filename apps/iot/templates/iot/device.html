@@ -1,0 +1,71 @@
+{% extends "layouts/staff.html" %}
+{% load i18n ui %}
+{% block title %}{{ device.name }} · QORGAU 360{% endblock %}
+{% block header %}
+<div class="flex items-center gap-3 min-w-0">
+  <a href="{% url 'iot:dashboard' %}" class="btn btn-sm btn-ghost px-2" aria-label="{% translate 'К датчикам' %}">{% icon "arrow-left" %}</a>
+  <h1 class="text-lg truncate">{{ device.name }}</h1>
+  {% if device.is_simulated %}<span class="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600">{% translate "симулятор" %}</span>{% endif %}
+</div>
+{% endblock %}
+{% block content %}
+<div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+  <div class="space-y-4 min-w-0">
+    <section class="panel p-5">
+      <dl class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+        <div><dt class="text-slate-500">{% translate "Тип" %}</dt><dd class="font-medium">{{ device.get_kind_display }}</dd></div>
+        <div><dt class="text-slate-500">{% translate "Место" %}</dt><dd class="font-medium">{{ device.zone.full_location }}</dd></div>
+        <div><dt class="text-slate-500">{% translate "Связь" %}</dt><dd class="font-medium {% if not device.is_online %}text-warn-700{% endif %}">{% if device.is_online %}{% translate "на связи" %}{% else %}{% translate "нет связи" %}{% endif %}{% if device.last_seen_at %} · {{ device.last_seen_at|ago }}{% endif %}</dd></div>
+        <div><dt class="text-slate-500">{% translate "Заряд" %}</dt><dd class="font-medium">{% if device.battery is not None %}{{ device.battery }}%{% else %}—{% endif %}</dd></div>
+      </dl>
+    </section>
+    {% for c in charts %}
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">{{ c.metric }}</h2>
+        <nav class="segmented" aria-label="{% translate 'Период' %}">
+          <a href="?hours=1" class="px-2 text-xs {% if hours == 1 %}font-semibold{% endif %}">1 {% translate "ч" %}</a>
+          <a href="?hours=6" class="px-2 text-xs {% if hours == 6 %}font-semibold{% endif %}">6 {% translate "ч" %}</a>
+          <a href="?hours=24" class="px-2 text-xs {% if hours == 24 %}font-semibold{% endif %}">24 {% translate "ч" %}</a>
+        </nav>
+      </div>
+      <div class="p-4">
+        {% include "iot/_line_chart.html" with chart=c.chart label=c.metric %}
+        <details class="mt-2 text-sm">
+          <summary class="cursor-pointer text-slate-600">{% translate "Таблица последних значений" %}</summary>
+          <table class="mt-2 w-full"><tbody class="divide-y divide-slate-100">{% for t, v in c.rows %}<tr><td class="py-1 text-slate-500">{{ t|date:"d.m H:i:s" }}</td><td class="py-1 text-right font-medium">{{ v|floatformat:2 }} {{ c.unit }}</td></tr>{% endfor %}</tbody></table>
+        </details>
+      </div>
+    </section>
+    {% endfor %}
+  </div>
+  <aside class="space-y-4">
+    {% if can_configure %}
+    <section class="panel p-4">
+      <h2 class="panel-title">{% translate "Пороги" %}</h2>
+      <form method="post" action="{% url 'iot:thresholds' device.pk %}" class="mt-3 space-y-3" data-busy-form>
+        {% csrf_token %}
+        <div><label class="label" for="id_warn_threshold">{{ threshold_form.warn_threshold.label }}</label><input class="field" type="number" step="any" min="0" name="warn_threshold" id="id_warn_threshold" value="{{ threshold_form.warn_threshold.value }}" required></div>
+        <div><label class="label" for="id_alarm_threshold">{{ threshold_form.alarm_threshold.label }}</label><input class="field" type="number" step="any" min="0" name="alarm_threshold" id="id_alarm_threshold" value="{{ threshold_form.alarm_threshold.value }}" required></div>
+        <button class="btn btn-dark w-full">{% translate "Сохранить пороги" %}</button>
+        <p class="text-xs text-slate-500">{% translate "Значения по умолчанию — ориентиры для демонстрации, а не сертифицированные настройки." %}</p>
+      </form>
+    </section>
+    {% endif %}
+    <section class="panel">
+      <div class="panel-head"><h2 class="panel-title">{% translate "События" %}</h2></div>
+      <ul class="divide-y divide-slate-100 text-sm">
+        {% for a in alerts %}
+        <li class="px-4 py-3">
+          <p class="font-semibold">{{ a.get_level_display }} · {{ a.get_kind_display }}</p>
+          <p class="text-xs text-slate-500">{{ a.created_at|date:"d.m H:i:s" }}{% if a.value is not None %} · {{ a.value|floatformat:2 }}{% endif %}{% if a.acknowledged_at %} · {% translate "проверено" %}{% if a.acknowledged_by %} ({{ a.acknowledged_by }}){% endif %}{% endif %}</p>
+          {% if not a.acknowledged_at and can_ack %}<form method="post" action="{% url 'iot:ack' a.pk %}" class="mt-2">{% csrf_token %}<input type="hidden" name="next" value="device"><button class="btn btn-sm btn-outline">{% translate "Проверено" %}</button></form>{% endif %}
+        </li>
+        {% empty %}
+        <li class="px-4 py-6 text-center text-slate-500">{% translate "Событий нет." %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </aside>
+</div>
+{% endblock %}

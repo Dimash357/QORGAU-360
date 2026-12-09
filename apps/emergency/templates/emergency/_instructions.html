@@ -1,5 +1,32 @@
 {% load i18n ui %}
-<div class="space-y-4">
+{% comment %}
+Instructions shown to students. Text is general public-safety guidance and must be
+approved by the university's civil defence officer; translations of these lines
+need a separate review (see docs/i18n.md). No evacuation routes are drawn from the map.
+kind: earthquake (default), fire or other.
+{% endcomment %}
+<div class="space-y-4" data-instructions="{{ kind|default:'earthquake' }}">
+{% if kind == "fire" %}
+  <section class="panel p-4">
+    <h2 class="flex items-center gap-2 text-base">{% icon "flame" "text-alert" %}{% translate "При пожаре или задымлении" %}</h2>
+    <ul class="mt-2 space-y-1.5 text-sm text-slate-700 list-disc pl-5">
+      <li>{% translate "Сообщите о пожаре по номеру 101 или 112, если ещё никто не сообщил." %}</li>
+      <li>{% translate "Покиньте здание по ближайшему эвакуационному выходу, следуя знакам и указаниям сотрудников. Не пользуйтесь лифтом." %}</li>
+      <li>{% translate "При задымлении двигайтесь пригнувшись, закройте нос и рот тканью." %}</li>
+      <li>{% translate "Закрывайте за собой двери, не открывайте горячие на ощупь двери." %}</li>
+      <li>{% translate "Не возвращайтесь за вещами. Идите к точке сбора и отметьтесь." %}</li>
+    </ul>
+  </section>
+{% elif kind == "other" %}
+  <section class="panel p-4">
+    <h2 class="flex items-center gap-2 text-base">{% icon "triangle-alert" "text-alert" %}{% translate "Режим ЧС в кампусе" %}</h2>
+    <ul class="mt-2 space-y-1.5 text-sm text-slate-700 list-disc pl-5">
+      <li>{% translate "Сохраняйте спокойствие и следуйте указаниям сотрудников университета." %}</li>
+      <li>{% translate "Читайте сообщение диспетчера вверху страницы: в нём будет сказано, что делать." %}</li>
+      <li>{% translate "Если вам или рядом кому-то нужна помощь, нажмите «Нужна помощь» или позвоните 112." %}</li>
+    </ul>
+  </section>
+{% else %}
   <section class="panel p-4">
     <h2 class="flex items-center gap-2 text-base">{% icon "activity" "text-alert" %}{% translate "Во время толчков" %}</h2>
     <ul class="mt-2 space-y-1.5 text-sm text-slate-700 list-disc pl-5">
@@ -16,5 +43,6 @@
       <li>{% translate "Не возвращайтесь в здание, пока ответственные службы не разрешат." %}</li>
     </ul>
   </section>
-  <p class="text-xs text-slate-500">{% translate "Рекомендации основаны на общих правилах поведения при землетрясении. Следуйте указаниям сотрудников университета и официальным сообщениям МЧС РК." %}</p>
+{% endif %}
+  <p class="text-xs text-slate-500">{% translate "Это общие правила безопасности. Утверждённые инструкции университета, планы эвакуации на этажах и указания сотрудников и МЧС РК имеют приоритет." %}</p>
 </div>

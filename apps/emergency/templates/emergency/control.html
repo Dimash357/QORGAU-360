@@ -1,7 +1,7 @@
 {% extends "layouts/staff.html" %}
 {% load i18n ui %}
 {% block title %}{% translate "Режим ЧС" %} · QORGAU 360{% endblock %}
-{% block header %}<h1 class="text-lg">{% translate "Режим землетрясения" %}</h1>{% endblock %}
+{% block header %}<div class="flex items-center gap-3"><h1 class="text-lg">{% translate "Режим ЧС" %}</h1><a href="{% url 'emergency:history' %}" class="text-sm font-medium text-brand hover:underline">{% translate "История и отчёты" %}</a></div>{% endblock %}
 {% block content %}
 {% if summary %}
 <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -10,13 +10,17 @@
       <div class="flex flex-wrap items-start gap-4">
         <span class="cat-icon bg-alert text-white w-12 h-12">{% icon "activity" "w-6 h-6" %}</span>
         <div class="flex-1 min-w-0">
-          <h2 class="text-xl">{% if summary.event.is_drill %}{% translate "Идут учения" %}{% else %}{% translate "Режим включён" %}{% endif %}</h2>
+          <h2 class="text-xl">{{ summary.event.title }}</h2>
+          {% if summary.event.is_drill %}<p class="mt-1 inline-flex rounded bg-warn-100 px-2 py-0.5 text-xs font-semibold text-warn-700">{% translate "Учения — не реальная ЧС" %}</p>{% else %}<p class="mt-1 inline-flex rounded bg-alert-100 px-2 py-0.5 text-xs font-semibold text-alert-700">{% translate "Реальная ЧС" %}</p>{% endif %}
           <p class="text-sm text-slate-500">{% translate "С" %} {{ summary.event.started_at|date:"d.m H:i" }} · {{ summary.event.started_by }}</p>
           {% if summary.event.note %}<p class="mt-2 text-sm">{{ summary.event.note }}</p>{% endif %}
         </div>
         {% if can_control %}
-        <form method="post" action="{% url 'emergency:deactivate' %}" data-busy-form data-confirm="{% translate 'Выключить режим ЧС? Предупреждение исчезнет со страниц студентов.' %}">
-          {% csrf_token %}<button class="btn btn-outline">{% icon "power" %}{% translate "Выключить режим" %}</button>
+        <form method="post" action="{% url 'emergency:deactivate' %}" class="w-full sm:w-72 space-y-2" data-busy-form data-confirm="{% translate 'Выключить режим ЧС? Предупреждение исчезнет со страниц студентов.' %}">
+          {% csrf_token %}
+          <label for="conclusion" class="label">{% translate "Итог для отчёта" %} <span class="font-normal text-slate-500">{% translate "необязательно" %}</span></label>
+          <textarea id="conclusion" name="conclusion" rows="2" maxlength="1000" class="field" placeholder="{% translate 'Например: все эвакуированы, пострадавших нет' %}"></textarea>
+          <button class="btn btn-outline w-full">{% icon "power" %}{% translate "Выключить режим и сформировать отчёт" %}</button>
         </form>
         {% endif %}
       </div>
@@ -25,7 +29,12 @@
         <div class="p-4"><dt class="text-xs text-slate-500">{% translate "Нужна помощь" %}</dt><dd class="text-2xl font-bold {% if summary.need_help_count %}text-alert{% endif %}">{{ summary.need_help_count }}</dd></div>
         <div class="p-4"><dt class="text-xs text-slate-500">{% translate "Недоступных проходов" %}</dt><dd class="text-2xl font-bold">{{ summary.blocked|length }}</dd></div>
       </dl>
-      <p class="mt-3 text-xs text-slate-500">{% translate "Отметки анонимны и не означают, что человек находится в указанной зоне: проверяйте на месте." %}</p>
+      <p class="mt-3 text-xs text-slate-500">{% translate "Отметки анонимны и не означают, что человек находится в указанной зоне: проверяйте на месте. Число отметок — не число людей в здании." %}</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2 class="panel-title">{% translate "Отметки по этажам" %}</h2></div>
+      {% include "emergency/_floor_table.html" with floors=summary.floors %}
     </section>
 
     <section class="panel">
@@ -81,24 +90,45 @@
 <div class="grid gap-4 lg:grid-cols-2 max-w-5xl">
   <section class="panel p-5">
     <h2 class="text-xl">{% translate "Режим ЧС выключен" %}</h2>
-    <p class="mt-2 text-sm text-slate-600">{% translate "Включайте режим после толчков или по официальному сигналу. Система не предсказывает землетрясения и не запускает эвакуацию автоматически." %}</p>
+    <p class="mt-2 text-sm text-slate-600">{% translate "Включайте режим после толчков, при подтверждённом пожаре или по официальному сигналу. Система не предсказывает землетрясения, не включает режим сама по показаниям датчиков и не запускает эвакуацию." %}</p>
     {% if can_control %}
-    <form method="post" action="{% url 'emergency:activate' %}" class="mt-5 space-y-3" data-busy-form data-confirm="{% translate 'Включить режим землетрясения? Все студенты увидят предупреждение.' %}">
+    <form method="post" action="{% url 'emergency:activate' %}" class="mt-5 space-y-3" data-busy-form data-emergency-form data-confirm="{% translate 'Включить режим ЧС? Все студенты и смена получат предупреждение.' %}">
       {% csrf_token %}
+      <fieldset>
+        <legend class="label">{% translate "Что случилось" %}</legend>
+        <div class="grid grid-cols-3 gap-2">
+          {% for value, label in kinds %}
+          <label class="relative flex cursor-pointer items-center justify-center rounded border border-slate-300 px-2 py-2 text-sm font-medium has-[:checked]:border-navy has-[:checked]:bg-navy has-[:checked]:text-white">
+            <input type="radio" name="kind" value="{{ value }}" class="sr-only" {% if forloop.first %}checked{% endif %}>{{ label }}
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
       <div>
         <label for="note" class="label">{% translate "Сообщение для студентов" %} <span class="font-normal text-slate-500">{% translate "необязательно" %}</span></label>
         <textarea id="note" name="note" rows="2" maxlength="300" class="field" placeholder="{% translate 'Например: точка сбора — площадь у главного входа' %}"></textarea>
       </div>
-      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="is_drill" value="on" class="w-4 h-4 rounded border-slate-300 text-brand focus:ring-brand" checked>{% translate "Учебная тревога" %}</label>
-      <button class="btn btn-lg btn-danger w-full">{% icon "triangle-alert" %}{% translate "Включить режим землетрясения" %}</button>
+      <label class="flex items-center gap-2 text-sm font-medium"><input type="checkbox" name="is_drill" value="on" class="w-4 h-4 rounded border-slate-300 text-brand focus:ring-brand" checked data-drill-toggle>{% translate "Учебная тревога (учения)" %}</label>
+      <div class="rounded border border-alert/30 bg-alert-50 p-3" data-real-confirm>
+        <label for="confirm-password" class="label text-alert-700">{% translate "Реальная ЧС: подтвердите паролем" %}</label>
+        <input id="confirm-password" type="password" name="password" autocomplete="current-password" class="field">
+        <p class="mt-1 text-xs text-slate-600">{% translate "Без пароля включаются только учения. Реальная тревога придёт всем студентам и смене." %}</p>
+      </div>
+      <button class="btn btn-lg btn-danger w-full">{% icon "triangle-alert" %}{% translate "Включить режим ЧС" %}</button>
     </form>
     {% else %}
     <p class="mt-4 text-sm text-slate-500">{% translate "Включить режим может диспетчер или администратор." %}</p>
     {% endif %}
   </section>
   <section>
-    <h2 class="text-base mb-3">{% translate "Что увидят студенты" %}</h2>
-    {% include "emergency/_instructions.html" %}
+    <h2 class="text-base mb-3">{% translate "Что увидят студенты (землетрясение)" %}</h2>
+    {% include "emergency/_instructions.html" with kind="earthquake" %}
+    {% if recent_events %}
+    <h2 class="text-base mt-6 mb-3">{% translate "Последние события" %}</h2>
+    <ul class="panel divide-y divide-slate-100">
+      {% for e in recent_events %}<li><a href="{% url 'emergency:report' e.pk %}" class="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-slate-50"><span class="font-medium">{{ e.title }}</span><span class="text-slate-500">{{ e.started_at|date:"d.m.Y H:i" }}</span></a></li>{% endfor %}
+    </ul>
+    {% endif %}
   </section>
 </div>
 {% endif %}

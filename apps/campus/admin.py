@@ -10,14 +10,14 @@ class FloorInline(admin.TabularInline):
 
 @admin.register(Building)
 class BuildingAdmin(admin.ModelAdmin):
-    list_display = ("name", "code", "is_demo")
+    list_display = ("name", "code", "is_demo", "is_reconstruction")
     inlines = [FloorInline]
 
 
 class ZoneInline(admin.TabularInline):
     model = Zone
     extra = 0
-    fields = ("name", "short_label", "kind", "x", "y", "width", "height")
+    fields = ("name", "short_label", "kind", "accuracy", "x", "y", "width", "height")
 
 
 @admin.register(Floor)
@@ -29,8 +29,8 @@ class FloorAdmin(admin.ModelAdmin):
 
 @admin.register(Zone)
 class ZoneAdmin(admin.ModelAdmin):
-    list_display = ("name", "kind", "floor")
-    list_filter = ("kind", "floor__building", "floor")
+    list_display = ("name", "kind", "accuracy", "floor")
+    list_filter = ("kind", "accuracy", "floor__building", "floor")
     search_fields = ("name", "short_label")
 
 

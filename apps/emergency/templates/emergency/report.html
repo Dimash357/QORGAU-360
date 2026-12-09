@@ -1,0 +1,67 @@
+{% extends "layouts/staff.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Отчёт" %}: {{ event.title }} · QORGAU 360{% endblock %}
+{% block header %}
+<div class="flex w-full items-center gap-3 min-w-0">
+  <a href="{% url 'emergency:history' %}" class="btn btn-sm btn-ghost px-2 no-print" aria-label="{% translate 'К истории' %}">{% icon "arrow-left" %}</a>
+  <h1 class="text-lg truncate">{% translate "Итоговый отчёт" %}</h1>
+  <button type="button" class="btn btn-sm btn-outline ml-auto no-print" data-print>{% icon "printer" "w-4 h-4" %}{% translate "Печать" %}</button>
+</div>
+{% endblock %}
+{% block content %}
+<div class="max-w-4xl space-y-4" data-emergency-report>
+  <section class="panel p-5">
+    <div class="flex flex-wrap items-start gap-3">
+      <div class="min-w-0 flex-1">
+        <h2 class="text-xl">{{ event.title }}</h2>
+        <p class="mt-1 text-sm text-slate-600">
+          {{ event.started_at|date:"d.m.Y H:i" }} — {% if event.ended_at %}{{ event.ended_at|date:"d.m.Y H:i" }}{% else %}{% translate "продолжается" %}{% endif %}
+          {% if event.ended_at %}· {{ event.started_at|duration:event.ended_at }}{% endif %}
+        </p>
+      </div>
+      {% if event.is_drill %}<span class="rounded bg-warn-100 px-2 py-1 text-xs font-semibold text-warn-700">{% translate "Учения" %}</span>{% else %}<span class="rounded bg-alert-100 px-2 py-1 text-xs font-semibold text-alert-700">{% translate "Реальная ЧС" %}</span>{% endif %}
+      {% if event.is_demo %}<span class="rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">{% translate "Демонстрационные данные" %}</span>{% endif %}
+    </div>
+    <dl class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+      <div><dt class="text-slate-500">{% translate "Включил" %}</dt><dd class="font-medium">{{ event.started_by|default:"—" }}</dd></div>
+      <div><dt class="text-slate-500">{% translate "Выключил" %}</dt><dd class="font-medium">{{ event.ended_by|default:"—" }}</dd></div>
+      <div><dt class="text-slate-500">{% translate "В безопасности" %}</dt><dd class="text-xl font-bold text-safe-700">{{ safe_count }}</dd></div>
+      <div><dt class="text-slate-500">{% translate "Нужна помощь" %}</dt><dd class="text-xl font-bold {% if need_help_count %}text-alert-700{% endif %}">{{ need_help_count }}</dd></div>
+    </dl>
+    {% if event.note %}<p class="mt-4 text-sm"><span class="text-slate-500">{% translate "Сообщение студентам" %}:</span> {{ event.note }}</p>{% endif %}
+    {% if event.conclusion %}<p class="mt-2 text-sm"><span class="text-slate-500">{% translate "Итог" %}:</span> {{ event.conclusion }}</p>{% endif %}
+    <p class="mt-4 text-xs text-slate-500">{% translate "Отчёт содержит только записанные системой данные. Отметки анонимны; их число не равно числу людей в здании." %}</p>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2 class="panel-title">{% translate "Отметки по этажам" %}</h2></div>
+    {% include "emergency/_floor_table.html" with floors=floors %}
+  </section>
+
+  <section class="panel overflow-x-auto">
+    <div class="panel-head"><h2 class="panel-title">{% translate "Обращения во время события" %}</h2>{% if median_reaction is not None %}<span class="text-sm text-slate-600">{% translate "Медиана реакции" %}: {{ median_reaction|floatformat:0 }} {% translate "с" %}</span>{% endif %}</div>
+    <table class="w-full text-sm">
+      <thead class="text-left text-xs text-slate-500"><tr><th class="px-4 py-2 font-medium">{% translate "Номер" %}</th><th class="px-4 py-2 font-medium">{% translate "Место" %}</th><th class="px-4 py-2 font-medium">{% translate "Поступило" %}</th><th class="px-4 py-2 font-medium">{% translate "Реакция" %}</th><th class="px-4 py-2 font-medium">{% translate "Статус" %}</th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for i in incidents %}
+        <tr><td class="px-4 py-2"><a class="font-semibold text-brand hover:underline" href="{% url 'incidents:detail' i.code %}">{{ i.code }}</a></td><td class="px-4 py-2">{{ i.location_label }}</td><td class="px-4 py-2 whitespace-nowrap">{{ i.created_at|date:"H:i" }}</td><td class="px-4 py-2 whitespace-nowrap">{% if i.accepted_at %}{{ i.created_at|duration:i.accepted_at }}{% else %}—{% endif %}</td><td class="px-4 py-2"><span class="badge badge-{{ i.status }}">{{ i.get_status_display }}</span></td></tr>
+        {% empty %}
+        <tr><td colspan="5" class="px-4 py-6 text-center text-slate-500">{% translate "Обращений не было." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if open_incidents %}<p class="px-4 py-3 text-sm font-semibold text-alert-700">{% blocktranslate count n=open_incidents|length %}{{ n }} обращение ещё не закрыто.{% plural %}{{ n }} обращений ещё не закрыто.{% endblocktranslate %}</p>{% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2 class="panel-title">{% translate "Журнал события" %}</h2></div>
+    <ol class="px-5 py-4 space-y-2 text-sm">
+      {% for entry in log %}
+      <li class="flex gap-3"><time class="w-28 shrink-0 text-slate-500">{{ entry.created_at|date:"d.m H:i:s" }}</time><span class="flex-1">{{ entry.text }}{% if entry.actor %} <span class="text-slate-500">· {{ entry.actor }}</span>{% endif %}</span></li>
+      {% empty %}
+      <li class="text-slate-500">{% translate "Записей нет." %}</li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>
+{% endblock %}

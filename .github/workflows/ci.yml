@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        database: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: qorgau
+          POSTGRES_USER: qorgau
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U qorgau" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DEBUG: "False"
+      SECRET_KEY: ci-only-not-secret
+      DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgres://qorgau:ci-only-password@localhost:5432/qorgau' || 'sqlite:///db.sqlite3' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python manage.py check
+      - name: Migrations are up to date
+        run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test --parallel 1
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install bandit pip-audit
+      - name: Bandit (static analysis)
+        run: bandit -r apps config examples -x "*/tests/*,*/migrations/*" -q
+      - name: pip-audit (known vulnerabilities in dependencies)
+        run: pip-audit -r requirements.txt
+      - name: Deployment checklist
+        env:
+          SECRET_KEY: ci-only-not-secret-but-long-enough-for-the-django-deploy-check-0123456789
+          ALLOWED_HOSTS: qorgau.example.org
+          BASE_URL: https://qorgau.example.org
+          SECURE_COOKIES: "True"
+          SECURE_SSL_REDIRECT: "True"
+        run: |
+          pip install -r requirements.txt
+          python manage.py check --deploy --fail-level ERROR
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Committed CSS matches the sources
+        run: |
+          npm run build:css
+          git diff --exit-code static/css/app.css
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t qorgau360:ci .

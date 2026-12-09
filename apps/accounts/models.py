@@ -28,6 +28,8 @@ class User(AbstractUser):
     )
     on_duty = models.BooleanField(_("на смене"), default=True)
     is_demo = models.BooleanField(_("демо-аккаунт"), default=False, editable=False)
+    # Raising it ends every session of the user (lost phone, "log out everywhere").
+    session_epoch = models.PositiveIntegerField(default=0, editable=False)
 
     class Meta:
         verbose_name = _("пользователь")

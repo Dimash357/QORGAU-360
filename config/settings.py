@@ -21,7 +21,10 @@ load_dotenv(BASE_DIR / ".env")
 
 
 def env_bool(name: str, default: bool = False) -> bool:
-    return os.environ.get(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
+    value = os.environ.get(name, "").strip().lower()
+    if not value:  # unset or empty in .env: use the default
+        return default
+    return value in {"1", "true", "yes", "on"}
 
 
 def env_list(name: str, default: str = "") -> list[str]:
@@ -76,6 +79,9 @@ INSTALLED_APPS = [
     "apps.incidents",
     "apps.notifications",
     "apps.emergency",
+    "apps.iot",
+    "apps.robots",
+    "apps.analytics",
 ]
 
 MIDDLEWARE = [
@@ -87,8 +93,10 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.accounts.middleware.SessionEpochMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "apps.core.worker.InProcessWorkerMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -126,7 +134,14 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
-CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "qorgau"}}
+# Rate limits and the worker heartbeat live in the cache. One process (local run): memory is enough.
+# Several processes (gunicorn workers + a worker container): CACHE_BACKEND=db shares it through
+# the database (table created by `manage.py createcachetable`, done by the Docker entrypoint).
+CACHE_BACKEND = os.environ.get("CACHE_BACKEND", "locmem")
+if CACHE_BACKEND == "db" and not TESTING:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "qorgau_cache"}}
+else:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "qorgau"}}
 
 # Internationalisation. All strings go through gettext; to enable Kazakh and
 # English, add ("kk", _("Қазақша")) and ("en", _("English")) here and compile
@@ -164,11 +179,23 @@ CSRF_COOKIE_SECURE = SECURE_COOKIES
 if SECURE_COOKIES:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
+# Usually the reverse proxy redirects http -> https; set this if it does not.
+# The container health check calls /healthz over plain http, so it is exempt.
+SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", False)
+SECURE_REDIRECT_EXEMPT = [r"^healthz$"]
 
 # Incident workflow
 ACCEPT_DEADLINE_SECONDS = int(os.environ.get("ACCEPT_DEADLINE_SECONDS", "120"))
 REPORT_RATE_LIMIT = int(os.environ.get("REPORT_RATE_LIMIT", "10"))  # reports per IP per window
 REPORT_RATE_WINDOW = int(os.environ.get("REPORT_RATE_WINDOW", "600"))
+# Reports without an account: allowed in an emergency, with a stricter limit per IP.
+GUEST_REPORTS_ENABLED = env_bool("GUEST_REPORTS_ENABLED", True)
+GUEST_REPORT_RATE_LIMIT = int(os.environ.get("GUEST_REPORT_RATE_LIMIT", "3"))
+# Reports of the same category from the same zone within this window are marked as possible repeats.
+RELATED_WINDOW_SECONDS = int(os.environ.get("RELATED_WINDOW_SECONDS", "900"))
+# Reverse proxies in front of the app that append X-Forwarded-For (0 = use REMOTE_ADDR).
+# Without this, behind nginx every visitor shares the proxy's address in rate limits.
+TRUSTED_PROXY_COUNT = int(os.environ.get("TRUSTED_PROXY_COUNT", "0"))
 LOGIN_RATE_LIMIT = 5
 LOGIN_RATE_WINDOW = 900
 
@@ -186,7 +213,36 @@ AI_PRIORITY = env_bool("AI_PRIORITY", True) and not TESTING
 AI_ASYNC = True
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen3.5:9b")
-OLLAMA_TIMEOUT = 60
+OLLAMA_TIMEOUT = int(os.environ.get("OLLAMA_TIMEOUT", "60"))
+# Keyword triage (ru/kk/en) that works without any model; also the fallback when Ollama is off.
+AI_RULES = env_bool("AI_RULES", True)
+# Descriptions are sent only to a model on this machine or LAN unless this is set.
+AI_ALLOW_REMOTE = env_bool("AI_ALLOW_REMOTE", False)
+
+# Background worker. In Docker it runs as its own service (python manage.py qorgau_worker)
+# and RUN_WORKER_IN_PROCESS=0; for a simple local run the web process starts it itself.
+RUN_WORKER_IN_PROCESS = env_bool("RUN_WORKER_IN_PROCESS", True) and not TESTING
+WORKER_INTERVAL_SECONDS = float(os.environ.get("WORKER_INTERVAL_SECONDS", "15"))
+WORKER_JOBS = [
+    "apps.incidents.services.escalate_overdue_incidents",
+    "apps.incidents.services.escalate_silent_police",
+    "apps.notifications.services.retry_failed_notifications",
+    "apps.iot.simulator.tick",
+    "apps.iot.services.detect_offline_devices",
+]
+
+# Robots are switched off for this release: models stay (inactive), pages and API answer 404.
+ROBOTS_ENABLED = env_bool("ROBOTS_ENABLED", False)
+if ROBOTS_ENABLED:
+    WORKER_JOBS.append("apps.robots.services.tick")
+
+# Demo mode: demo data, the scenario page and the IoT simulator. Never on in production
+# unless explicitly enabled for a public demo stand.
+DEMO_MODE = env_bool("DEMO_MODE", DEBUG)
+
+# IoT: a device is offline when silent for this long; device API request limit per minute.
+IOT_OFFLINE_SECONDS = int(os.environ.get("IOT_OFFLINE_SECONDS", "90"))
+IOT_RATE_LIMIT_PER_MINUTE = int(os.environ.get("IOT_RATE_LIMIT_PER_MINUTE", "120"))
 
 # Telegram notifications (optional)
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")

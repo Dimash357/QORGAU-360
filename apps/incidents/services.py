@@ -7,7 +7,8 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
-from django.db.models import Case, When
+from django.db.models import Case, F, Value, When
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -68,6 +69,7 @@ def create_incident(
     emergency_event=None,
     submission_key=None,
     tracking_token: str | None = None,
+    is_guest: bool = False,
     request=None,
 ) -> CreatedIncident:
     tracking_token = tracking_token or secrets.token_urlsafe(24)
@@ -88,6 +90,8 @@ def create_incident(
         emergency_event=emergency_event,
         submission_key=submission_key,
         tracking_token_hash=hash_tracking_token(tracking_token),
+        is_guest=is_guest and reporter is None,
+        related_to=find_related(category, zone, qr_code),
     )
     for _attempt in range(3):  # retry on the rare incident code collision
         try:
@@ -109,9 +113,26 @@ def create_incident(
 
     from apps.notifications.services import notify_new_incident
 
+    ai.apply_rules(incident)
     transaction.on_commit(lambda: notify_new_incident(incident.pk))
     ai.schedule(incident)
     return CreatedIncident(incident=incident, tracking_token=tracking_token)
+
+
+def find_related(category: str, zone=None, qr_code=None):
+    """An earlier active report of the same kind from the same place, if any.
+
+    Repeats are only marked for the dispatcher: they are never rejected or merged,
+    because a second report may be the one with the important detail."""
+    place = zone or (qr_code.zone if qr_code is not None else None)
+    if place is None:
+        return None
+    since = timezone.now() - timedelta(seconds=settings.RELATED_WINDOW_SECONDS)
+    return (
+        Incident.objects.filter(status__in=ACTIVE_STATUSES, category=category, zone=place, created_at__gte=since)
+        .order_by("created_at")
+        .first()
+    )
 
 
 def allowed_transitions(user, incident: Incident) -> list[str]:
@@ -138,15 +159,20 @@ def change_status(incident: Incident, new_status: str, actor, comment: str = "",
 
     previous = incident.status
     now = timezone.now()
-    incident.status = new_status
-    setattr(incident, STATUS_TIMESTAMP[new_status], now)
-    update_fields = ["status", STATUS_TIMESTAMP[new_status], "updated_at"]
-    if new_status == Status.ACCEPTED and incident.assigned_to_id is None:
-        incident.assigned_to = actor
-        update_fields.append("assigned_to")
-    incident.save(update_fields=update_fields)
+    updates = {"status": new_status, STATUS_TIMESTAMP[new_status]: now, "updated_at": now}
+    if new_status == Status.ACCEPTED:
+        # Keep an assignee chosen by the dispatcher, otherwise the person accepting takes it.
+        updates["assigned_to"] = Coalesce(F("assigned_to"), Value(actor.pk))
+    # Conditional update: of two people pressing "Принять" at once only one succeeds,
+    # also on databases without row locks (SQLite).
+    claimed = Incident.objects.filter(pk=incident.pk, status=previous).update(**updates)
+    if not claimed:
+        raise WorkflowError(_("Обращение уже обработал другой сотрудник. Обновите страницу."))
+    incident.refresh_from_db()
     if not incident.is_active:
-        incident.robot_missions.filter(stopped_at__isnull=True).update(stopped_at=now)
+        from apps.robots.services import release
+
+        release(incident, actor)
 
     IncidentEvent.objects.create(
         incident=incident,
@@ -290,9 +316,11 @@ def robot_block_reason(incident: Incident) -> str:
         return _("При пожаре, землетрясении и режиме ЧС робота не отправляют.")
     if not incident.zone_id:
         return _("Не указана зона.")
-    if RobotMission.objects.filter(stopped_at__isnull=True).exists():
+    if incident.robot_missions.filter(stopped_at__isnull=True).exists():
         return _("Робот уже занят на другом вызове или на этом.")
-    return ""
+    from apps.robots.services import block_reason
+
+    return block_reason()
 
 
 @transaction.atomic
@@ -303,7 +331,16 @@ def send_robot(incident: Incident, actor, request=None) -> RobotMission:
     reason = robot_block_reason(incident)
     if reason:
         raise WorkflowError(reason)
-    mission = RobotMission.objects.create(incident=incident, created_by=actor)
+    from apps.robots.models import Robot
+    from apps.robots.services import available_robot
+
+    robot = available_robot()
+    # Lock the robot row and re-check, so two dispatchers cannot send the same robot.
+    robot = Robot.objects.select_for_update().get(pk=robot.pk)
+    if robot.missions.filter(stopped_at__isnull=True).exists():
+        raise WorkflowError(_("Робот уже занят на другом вызове или на этом."))
+    mission = RobotMission.objects.create(incident=incident, created_by=actor, robot=robot)
+    Robot.objects.filter(pk=robot.pk).update(returning_since=None, returning_from=None)
     IncidentEvent.objects.create(incident=incident, actor=actor, kind=IncidentEvent.Kind.ROBOT, text=_("Робот отправлен (симулятор)"))
     log_action("robot.sent", request=request, actor=actor, target=incident.code)
     return mission
@@ -313,8 +350,13 @@ def send_robot(incident: Incident, actor, request=None) -> RobotMission:
 def stop_robot(incident: Incident, actor, request=None) -> None:
     if not policies.can_manage(actor, incident):
         raise WorkflowError(_("Отозвать робота может только диспетчер."))
-    if incident.robot_missions.filter(stopped_at__isnull=True).update(stopped_at=timezone.now()):
-        IncidentEvent.objects.create(incident=incident, actor=actor, kind=IncidentEvent.Kind.ROBOT, text=_("Робот отозван"))
+    from apps.robots.services import release
+
+    if incident.robot_missions.filter(stopped_at__isnull=True).exists():
+        release(incident, actor)
+        IncidentEvent.objects.create(
+            incident=incident, actor=actor, kind=IncidentEvent.Kind.ROBOT, text=_("Робот отозван, возвращается на базу (симулятор)")
+        )
         log_action("robot.stopped", request=request, actor=actor, target=incident.code)
 
 
@@ -327,7 +369,8 @@ def silent_police_incidents():
 
 
 def escalate_silent_police() -> None:
-    """Notify once per incident. There is no scheduler: the dispatcher panel polling calls this."""
+    """Notify once per incident. Run by the background worker; the dispatcher
+    panel polling also calls it, which is harmless because each escalation is claimed once."""
     from apps.notifications.services import notify_police_silent
 
     for pk in silent_police_incidents().filter(police_escalated_at__isnull=True).values_list("pk", flat=True):
@@ -342,3 +385,31 @@ def escalate_silent_police() -> None:
                 incident_id=pk, kind=IncidentEvent.Kind.POLICE, text=_("Участковый не ответил вовремя")
             )
             transaction.on_commit(lambda pk=pk: notify_police_silent(pk))
+
+
+def overdue_new_incidents():
+    """New incidents nobody accepted within ACCEPT_DEADLINE_SECONDS."""
+    deadline = timezone.now() - timedelta(seconds=settings.ACCEPT_DEADLINE_SECONDS)
+    return Incident.objects.filter(status=Status.NEW, created_at__lt=deadline)
+
+
+def escalate_overdue_incidents() -> int:
+    """Alert dispatchers and the responsible team once per overdue incident.
+
+    It never changes status or priority by itself: people decide what to do."""
+    from apps.notifications.services import notify_overdue
+
+    escalated = 0
+    for pk in overdue_new_incidents().filter(overdue_escalated_at__isnull=True).values_list("pk", flat=True):
+        with transaction.atomic():
+            claimed = Incident.objects.filter(pk=pk, status=Status.NEW, overdue_escalated_at__isnull=True).update(
+                overdue_escalated_at=timezone.now()
+            )
+            if not claimed:
+                continue
+            IncidentEvent.objects.create(
+                incident_id=pk, kind=IncidentEvent.Kind.ESCALATED, text=_("Не принято вовремя: оповещены диспетчеры и смена")
+            )
+            transaction.on_commit(lambda pk=pk: notify_overdue(pk))
+            escalated += 1
+    return escalated

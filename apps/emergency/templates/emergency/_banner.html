@@ -1,10 +1,10 @@
 {% load i18n ui %}
-<div class="bg-alert text-white" role="alert">
+<div class="{% if event.is_drill %}bg-warn-700{% else %}bg-alert{% endif %} text-white" role="alert" data-emergency-banner="{% if event.is_drill %}drill{% else %}real{% endif %}">
   <div class="mx-auto max-w-lg px-4 py-3 flex items-start gap-3">
     {% icon "triangle-alert" "mt-0.5" %}
     <div class="flex-1 text-sm">
-      <p class="font-semibold">{% if event.is_drill %}{% translate "Учебная тревога: землетрясение" %}{% else %}{% translate "Режим ЧС: землетрясение" %}{% endif %}</p>
-      <p class="opacity-90">{% translate "Во время толчков не выбегайте из здания. Пригнитесь, укройтесь, держитесь." %}</p>
+      <p class="font-semibold">{{ event.title }}</p>
+      <p class="opacity-90">{% if event.kind == "fire" %}{% translate "Покиньте здание по ближайшему выходу, не пользуйтесь лифтом." %}{% elif event.kind == "other" %}{% translate "Следуйте указаниям сотрудников университета." %}{% else %}{% translate "Во время толчков не выбегайте из здания. Пригнитесь, укройтесь, держитесь." %}{% endif %}</p>
     </div>
     {% url 'emergency:public' as emergency_url %}
     {% if request.path != emergency_url %}<a href="{{ emergency_url }}" class="btn btn-sm bg-white text-alert-700 hover:bg-alert-50">{% translate "Что делать" %}</a>{% endif %}

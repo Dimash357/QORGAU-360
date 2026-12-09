@@ -18,6 +18,15 @@ class Building(models.Model):
     code = models.CharField(_("код"), max_length=16, unique=True)
     address = models.CharField(_("адрес"), max_length=200, blank=True)
     is_demo = models.BooleanField(_("демонстрационные данные"), default=False)
+    is_reconstruction = models.BooleanField(
+        _("план реконструирован"),
+        default=False,
+        help_text=_("Планировка восстановлена по открытым источникам и не является официальным планом здания."),
+    )
+    plan_sources = models.TextField(_("источники плана"), blank=True)
+    plan_attribution = models.CharField(
+        _("атрибуция на карте"), max_length=120, blank=True, help_text=_("Обязательная подпись лицензии данных, например © OpenStreetMap.")
+    )
 
     class Meta:
         ordering = ["code"]
@@ -34,6 +43,17 @@ class Floor(models.Model):
     name = models.CharField(_("название"), max_length=60, blank=True)
     plan_width = models.PositiveIntegerField(_("ширина плана"), default=1000)
     plan_height = models.PositiveIntegerField(_("высота плана"), default=560)
+    outline = models.TextField(
+        _("контур здания"), blank=True,
+        help_text=_("Точки многоугольника наружных стен в координатах плана: «x,y x,y …»."),
+    )
+    units_per_metre = models.PositiveSmallIntegerField(
+        _("единиц плана на метр"), null=True, blank=True, help_text=_("Для масштабной линейки. Пусто — без масштаба.")
+    )
+    site_labels = models.JSONField(
+        _("подписи окружения"), default=list, blank=True,
+        help_text=_("Список {\"text\", \"x\", \"y\", \"rotate\"}: улицы и ориентиры вокруг здания."),
+    )
 
     class Meta:
         ordering = ["building", "number"]
@@ -61,7 +81,14 @@ class Zone(models.Model):
         EXIT = "exit", _("Эвакуационный выход")
         SAFE = "safe", _("Безопасная зона")
         SERVICE = "service", _("Служебное помещение")
+        ENTRANCE = "entrance", _("Вход в здание")
+        ELEVATOR = "elevator", _("Лифт")
         OTHER = "other", _("Другое")
+
+    class Accuracy(models.TextChoices):
+        UNSPECIFIED = "", _("Не указано")
+        SOURCE = "source", _("Подтверждено источником, положение условное")
+        APPROXIMATE = "approximate", _("Предположение, не подтверждено")
 
     floor = models.ForeignKey(Floor, on_delete=models.CASCADE, related_name="zones", verbose_name=_("этаж"))
     name = models.CharField(_("название"), max_length=120)
@@ -71,6 +98,12 @@ class Zone(models.Model):
     y = models.PositiveIntegerField(default=0)
     width = models.PositiveIntegerField(_("ширина"), default=100)
     height = models.PositiveIntegerField(_("высота"), default=80)
+    shape = models.TextField(
+        _("контур зоны"), blank=True,
+        help_text=_("Необязательный многоугольник «x,y x,y …». Пусто — прямоугольник x, y, ширина, высота."),
+    )
+    accuracy = models.CharField(_("достоверность"), max_length=16, choices=Accuracy.choices, blank=True, default="")
+    source_note = models.CharField(_("источник"), max_length=300, blank=True)
 
     class Meta:
         ordering = ["floor", "name"]

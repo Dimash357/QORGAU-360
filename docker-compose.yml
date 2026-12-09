@@ -1,0 +1,55 @@
+# Production-like stand: PostgreSQL + web (gunicorn) + background worker.
+#   cp .env.example .env    # set SECRET_KEY, POSTGRES_PASSWORD, ALLOWED_HOSTS, BASE_URL
+#   docker compose up -d --build
+# Put an HTTPS reverse proxy (nginx, Caddy, Traefik) in front for any real use.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: qorgau
+      POSTGRES_USER: qorgau
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qorgau -d qorgau"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: .
+    image: qorgau360:latest
+    restart: unless-stopped
+    command: ["web"]
+    env_file: .env
+    environment: &app-env
+      DATABASE_URL: postgres://qorgau:${POSTGRES_PASSWORD}@db:5432/qorgau
+      DEBUG: "False"
+      CACHE_BACKEND: db
+      RUN_WORKER_IN_PROCESS: "False"
+      DEMO_MODE: ${DEMO_MODE:-False}
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    image: qorgau360:latest
+    restart: unless-stopped
+    command: ["worker"]
+    env_file: .env
+    environment: *app-env
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+
+volumes:
+  pgdata:

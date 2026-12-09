@@ -48,3 +48,16 @@ def duration(start, end) -> str:
     if minutes < 60:
         return _("%(n)s мин") % {"n": minutes}
     return _("%(h)s ч %(m)s мин") % {"h": minutes // 60, "m": minutes % 60}
+
+
+@register.filter
+def seconds(value) -> str:
+    """Seconds as «45 с», «3 мин 20 с» or «1 ч 5 мин» (analytics)."""
+    if value is None:
+        return "—"
+    total = int(round(float(value)))
+    if total < 60:
+        return _("%(s)s с") % {"s": total}
+    if total < 3600:
+        return _("%(m)s мин %(s)s с") % {"m": total // 60, "s": total % 60}
+    return _("%(h)s ч %(m)s мин") % {"h": total // 3600, "m": total % 3600 // 60}

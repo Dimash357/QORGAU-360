@@ -1,13 +1,14 @@
 {% extends "layouts/public.html" %}
 {% load i18n ui %}
-{% block title %}{% translate "Землетрясение: что делать" %} · QORGAU 360{% endblock %}
+{% block title %}{% if event %}{{ event.title }}{% else %}{% translate "Если случилась ЧС: что делать" %}{% endif %} · QORGAU 360{% endblock %}
 {% block content %}
 {% if event %}
-  <h1 class="text-2xl leading-tight">{% if event.is_drill %}{% translate "Учебная тревога: землетрясение" %}{% else %}{% translate "Режим землетрясения" %}{% endif %}</h1>
+  <h1 class="text-2xl leading-tight">{{ event.title }}</h1>
+  {% if event.is_drill %}<p class="mt-1 text-sm font-semibold text-warn-700">{% translate "Это учения. Действуйте так, как действовали бы в реальной ситуации." %}</p>{% endif %}
   {% if event.note %}<p class="mt-2 rounded-lg border border-alert/30 bg-alert-50 p-3 text-sm text-alert-700">{{ event.note }}</p>{% endif %}
 
   <section class="mt-5 panel p-4" aria-labelledby="checkin-title">
-    <h2 id="checkin-title" class="text-base">{% translate "Отметьтесь, когда толчки прекратятся" %}</h2>
+    <h2 id="checkin-title" class="text-base">{% if event.kind == "earthquake" %}{% translate "Отметьтесь, когда толчки прекратятся" %}{% else %}{% translate "Отметьтесь, когда будете в безопасном месте" %}{% endif %}</h2>
     {% if checkin %}
       <p class="mt-2 flex items-center gap-2 text-sm font-semibold {% if checkin.status == 'safe' %}text-safe-700{% else %}text-alert-700{% endif %}">
         {% if checkin.status == 'safe' %}{% icon "circle-check" "w-4 h-4" %}{% else %}{% icon "siren" "w-4 h-4" %}{% endif %}
@@ -37,11 +38,12 @@
       </div>
     </form>
   </section>
-  <div class="mt-4">{% include "emergency/_instructions.html" %}</div>
+  <div class="mt-4">{% include "emergency/_instructions.html" with kind=event.kind %}</div>
 {% else %}
-  <h1 class="text-2xl leading-tight">{% translate "Если началось землетрясение" %}</h1>
-  <p class="mt-2 text-slate-600">{% translate "Сейчас режим ЧС в кампусе не объявлен. Запомните, как действовать при толчках." %}</p>
-  <div class="mt-5">{% include "emergency/_instructions.html" %}</div>
+  <h1 class="text-2xl leading-tight">{% translate "Если началось землетрясение или пожар" %}</h1>
+  <p class="mt-2 text-slate-600">{% translate "Сейчас режим ЧС в кампусе не объявлен. Запомните, как действовать." %}</p>
+  <div class="mt-5">{% include "emergency/_instructions.html" with kind="earthquake" %}</div>
+  <div class="mt-4">{% include "emergency/_instructions.html" with kind="fire" %}</div>
   <a href="{% url 'incidents:report_manual' %}" class="btn btn-lg btn-danger w-full mt-5">{% icon "siren" %}{% translate "Сообщить о проблеме" %}</a>
 {% endif %}
 {% include "includes/emergency_numbers.html" with extra_class="mt-8" %}
