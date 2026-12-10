@@ -1,5 +1,10 @@
 {% extends "base.html" %}
-{% load i18n ui %}
+{% load i18n static ui %}
+{% block page_styles %}
+{% if request.user.role == "admin" %}
+<link rel="stylesheet" href="{% static 'css/staff-admin.css' %}">
+{% endif %}
+{% endblock %}
 {% block body_class %}min-h-screen bg-canvas{% endblock %}
 {% block body %}
 {% with section=request.resolver_match.namespace %}
