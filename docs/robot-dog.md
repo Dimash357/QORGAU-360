@@ -59,13 +59,29 @@ python manage.py runserver
 
 Мосту нужно отдельное виртуальное окружение: зависимости Unitree не должны попасть в окружение сайта.
 
+Нужен второй терминал: в первом продолжает работать `runserver`.
+
+Windows (PowerShell):
+
 ```powershell
-py -3.12 -m venv .venv-bridge
+python -m venv .venv-bridge
 .venv-bridge\Scripts\Activate.ps1
 pip install -r robot_bridge\requirements.txt
 copy robot_bridge\bridge.env.example robot_bridge\bridge.env   # впишите QORGAU_ROBOT_KEY
 python -m robot_bridge --driver sim
 ```
+
+Linux / macOS:
+
+```bash
+python3 -m venv .venv-bridge
+source .venv-bridge/bin/activate
+pip install -r robot_bridge/requirements.txt
+cp robot_bridge/bridge.env.example robot_bridge/bridge.env   # впишите QORGAU_ROBOT_KEY
+python -m robot_bridge --driver sim
+```
+
+Подходит Python 3.12 или 3.13.
 
 Откройте «Роботы» → «Ручное управление», нажмите «Взять управление» и удерживайте W. На картинке симулятора видно, как меняются позиция и команда.
 
@@ -73,10 +89,10 @@ python -m robot_bridge --driver sim
 
 1. Включите робота и подключите его к Wi-Fi через приложение Unitree Go (режим STA). Ноутбук должен быть в той же сети.
 2. Узнайте IP робота (в приложении или в списке клиентов роутера) и версию прошивки (в приложении).
-3. Установите драйвер: `pip install -r robot_bridge\requirements-go2.txt`.
+3. Установите драйвер (в окружении моста): `pip install -r robot_bridge/requirements-go2.txt`. На Linux сначала нужен PortAudio: `sudo apt install portaudio19-dev`, на macOS — `brew install portaudio`.
 4. Если прошивка 1.1.15 или новее, нужен ключ устройства. Его получают один раз:
    `unitree-fetch-aes-key --email <почта аккаунта Unitree> --password <пароль> --device-type Go2`
-5. В `robot_bridge\bridge.env`:
+5. В `robot_bridge/bridge.env`:
    ```
    ROBOT_DRIVER=go2_webrtc
    GO2_IP=192.168.1.120

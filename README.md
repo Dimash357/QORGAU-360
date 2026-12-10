@@ -214,15 +214,45 @@ docs/                   документация (см. ниже)
 
 Диспетчер может взять реального робота (Unitree Go2) под ручное управление: камера, движение с клавиатуры или кнопками, объявления через динамик, аварийный стоп. Платформа работает с роботом через программу-мост `robot_bridge`, которая запускается на ноутбуке рядом с роботом. Робота можно не подключать: есть симулятор.
 
-```powershell
-# в .env: ROBOTS_ENABLED=True
+Нужны **два терминала** в папке проекта: в первом работает сайт, во втором мост. У моста своё виртуальное окружение `.venv-bridge`, не путайте его с `.venv` сайта.
+
+**Первый раз**
+
+В `.env` поставьте `ROBOTS_ENABLED=True`, затем в терминале сайта (с активным `.venv`):
+
+```bash
 python manage.py migrate
 python manage.py robot_register --code go2 --name "Робособака Go2" --model "Unitree Go2"
-# в отдельном окне и окружении:
-pip install -r robot_bridge\requirements.txt
-copy robot_bridge\bridge.env.example robot_bridge\bridge.env   # вписать ключ
-python -m robot_bridge --driver sim
 ```
+
+Команда один раз печатает `QORGAU_ROBOT_KEY=...` — сохраните строку (новый ключ: `--new-key`). Создайте окружение моста и файл настроек:
+
+Linux / macOS:
+
+```bash
+python3 -m venv .venv-bridge
+source .venv-bridge/bin/activate
+pip install -r robot_bridge/requirements.txt
+cp robot_bridge/bridge.env.example robot_bridge/bridge.env   # впишите QORGAU_ROBOT_KEY
+```
+
+Windows (PowerShell):
+
+```powershell
+python -m venv .venv-bridge
+.venv-bridge\Scripts\Activate.ps1
+pip install -r robot_bridge\requirements.txt
+copy robot_bridge\bridge.env.example robot_bridge\bridge.env   # впишите QORGAU_ROBOT_KEY
+```
+
+**Каждый запуск**
+
+| | Linux / macOS | Windows (PowerShell) |
+|---|---|---|
+| Терминал 1 — сайт | `source .venv/bin/activate`<br>`python manage.py runserver` | `.venv\Scripts\Activate.ps1`<br>`python manage.py runserver` |
+| Терминал 2 — мост | `source .venv-bridge/bin/activate`<br>`python -m robot_bridge --driver sim` | `.venv-bridge\Scripts\Activate.ps1`<br>`python -m robot_bridge --driver sim` |
+
+В логе моста должно появиться `Platform reachable` и `Robot connected`. Откройте «Роботы» → «Ручное управление», нажмите «Взять управление» и удерживайте W. Для настоящего робота вместо `--driver sim` настройте `robot_bridge/bridge.env` по инструкции.
 
 Подробно, включая подключение настоящего Go2 и правила безопасности: [docs/robot-dog.md](docs/robot-dog.md).
 
