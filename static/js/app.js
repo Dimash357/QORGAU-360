@@ -361,7 +361,11 @@
     update();
   }
 
+  let lastMapMarkup = null;
   document.addEventListener("DOMContentLoaded", () => {
+    // Remember the map as the server sent it, before scripts change it.
+    const mapArea = document.getElementById("map-area");
+    if (mapArea) lastMapMarkup = mapArea.innerHTML;
     initEmergencyForm();
     initToasts(document);
     initReportForm();
@@ -369,6 +373,26 @@
     initMaps(document);
   });
   document.addEventListener("htmx:afterSettle", () => initMaps(document));
+
+  // Live polling re-sends the map every few seconds. Skip the swap when the
+  // server markup has not changed, so the plan does not jump or restart its
+  // animations; when it has changed, restore zoom and tools right after the
+  // swap, before the browser paints, instead of after the settle delay.
+  document.addEventListener("htmx:oobBeforeSwap", (event) => {
+    const fragment = event.detail.fragment;
+    const incoming = fragment && (fragment.id === "map-area" ? fragment : fragment.querySelector?.("#map-area"));
+    if (!incoming && event.detail.target?.id !== "map-area") return;
+    const markup = (incoming || fragment).innerHTML;
+    if (lastMapMarkup === null) {
+      lastMapMarkup = markup;
+    } else if (markup === lastMapMarkup) {
+      event.detail.shouldSwap = false;
+      return;
+    }
+    lastMapMarkup = markup;
+  });
+  document.addEventListener("htmx:oobAfterSwap", () => initMaps(document));
+  document.addEventListener("htmx:afterSwap", () => initMaps(document));
 
   // Installable app + offline page. Needs HTTPS (or localhost); silently skipped otherwise.
   if ("serviceWorker" in navigator && window.isSecureContext) {
