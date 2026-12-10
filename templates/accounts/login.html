@@ -1,5 +1,8 @@
 {% extends "base.html" %}
-{% load i18n ui %}
+{% load i18n static ui %}
+{% block page_styles %}
+<link rel="stylesheet" href="{% static 'css/student-desktop.css' %}">
+{% endblock %}
 {% block title %}{% translate "Вход" %} · QORGAU 360{% endblock %}
 {% block body_class %}min-h-screen bg-navy{% endblock %}
 {% block theme_color %}#0F172A{% endblock %}
