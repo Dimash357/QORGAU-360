@@ -1,0 +1,3 @@
+# Bridge core (works with the simulator). The bridge runs in its own virtual environment.
+httpx>=0.27,<1
+Pillow>=10

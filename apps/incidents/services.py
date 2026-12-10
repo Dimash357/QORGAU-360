@@ -341,7 +341,8 @@ def send_robot(incident: Incident, actor, request=None) -> RobotMission:
         raise WorkflowError(_("Робот уже занят на другом вызове или на этом."))
     mission = RobotMission.objects.create(incident=incident, created_by=actor, robot=robot)
     Robot.objects.filter(pk=robot.pk).update(returning_since=None, returning_from=None)
-    IncidentEvent.objects.create(incident=incident, actor=actor, kind=IncidentEvent.Kind.ROBOT, text=_("Робот отправлен (симулятор)"))
+    text = _("Робот отправлен (симулятор)") if robot.is_simulated else _("Отправлен робот «%(name)s»") % {"name": robot.name}
+    IncidentEvent.objects.create(incident=incident, actor=actor, kind=IncidentEvent.Kind.ROBOT, text=text)
     log_action("robot.sent", request=request, actor=actor, target=incident.code)
     return mission
 

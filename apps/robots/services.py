@@ -96,6 +96,13 @@ def release(incident, actor=None) -> None:
             mission.save(update_fields=["stopped_at"])
             if mission.robot_id:
                 Robot.objects.filter(pk=mission.robot_id).update(returning_since=now, returning_from=incident.zone)
+                robot = Robot.objects.get(pk=mission.robot_id)
+                if not robot.is_simulated:
+                    # A physical robot stops at once; the operator ends manual control.
+                    from . import control
+
+                    control.end_session(robot, "mission_stopped")
+                    control.command(robot, actor, "stop")
 
 
 def return_to_base(robot: Robot, actor, request=None) -> None:

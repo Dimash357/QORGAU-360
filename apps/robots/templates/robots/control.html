@@ -1,0 +1,117 @@
+{% extends "layouts/staff.html" %}
+{% load i18n static ui %}
+{% block title %}{% translate "Управление" %}: {{ robot.name }} · QORGAU 360{% endblock %}
+{% block header %}
+<div class="flex min-w-0 items-center gap-3">
+  <a href="{% url 'robots:fleet' %}" class="text-slate-500 hover:text-navy" aria-label="{% translate 'К списку роботов' %}">{% icon "arrow-left" %}</a>
+  <h1 class="truncate text-lg">{{ robot.name }}{% if robot.model_name %} <span class="font-normal text-slate-500">· {{ robot.model_name }}</span>{% endif %}</h1>
+</div>
+{% endblock %}
+{% block content %}
+<div class="robot-control grid max-w-6xl gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]"
+     data-robot-control
+     data-status-url="{% url 'robots:control_status' robot.pk %}"
+     data-take-url="{% url 'robots:control_take' robot.pk %}"
+     data-release-url="{% url 'robots:control_release' robot.pk %}"
+     data-drive-url="{% url 'robots:control_drive' robot.pk %}"
+     data-command-url="{% url 'robots:control_command' robot.pk %}"
+     data-frame-url="{% url 'robots:control_frame' robot.pk %}"
+     data-max-speed="{{ robot.max_speed|stringformat:"s" }}"
+     data-has-camera="{{ robot.has_camera|yesno:'1,0' }}"
+     data-msg-taken-confirm="{% translate 'Роботом управляет другой оператор. Перехватить управление?' %}"
+     data-msg-no-frame="{% translate 'Нет изображения с камеры' %}"
+     data-msg-stale="{% translate 'Изображение устарело' %}">
+  {% csrf_token %}
+
+  <div class="space-y-4 min-w-0">
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title flex items-center gap-2">{% icon "radio" "w-4 h-4" %}{% translate "Камера робота" %}</h2>
+        <span class="text-xs text-slate-500" data-frame-age></span>
+      </div>
+      <div class="robot-video relative aspect-video overflow-hidden rounded-b-lg bg-navy">
+        <img data-robot-frame alt="{% translate 'Изображение с камеры робота' %}" class="absolute inset-0 h-full w-full object-contain" hidden>
+        <div data-frame-placeholder class="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-slate-300">
+          {% if robot.has_camera %}{% translate "Нет изображения с камеры" %}{% else %}{% translate "У этого робота нет камеры" %}{% endif %}
+        </div>
+        <div data-estop-banner hidden class="absolute inset-x-0 top-0 bg-alert px-4 py-2 text-center text-sm font-semibold text-white">{% translate "Аварийная остановка отправлена" %}</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2 class="panel-title">{% translate "Состояние" %}</h2></div>
+      <dl class="grid grid-cols-2 gap-3 p-4 text-sm sm:grid-cols-4 [&>*]:min-w-0">
+        <div><dt class="text-slate-500">{% translate "Мост" %}</dt><dd class="font-semibold" data-st-online>—</dd></div>
+        <div><dt class="text-slate-500">{% translate "Связь с роботом" %}</dt><dd class="font-semibold" data-st-link>—</dd></div>
+        <div><dt class="text-slate-500">{% translate "Заряд" %}</dt><dd class="font-semibold" data-st-battery>—</dd></div>
+        <div><dt class="text-slate-500">{% translate "Управляет" %}</dt><dd class="truncate font-semibold" data-st-operator>—</dd></div>
+      </dl>
+      <p class="px-4 pb-1 text-xs text-slate-500" data-st-bridge></p>
+      <p class="px-4 pb-3 text-xs text-alert-700" data-st-error></p>
+      {% if incident %}
+      <p class="border-t border-slate-100 px-4 py-3 text-sm">{% translate "Задание" %}: <a href="{% url 'incidents:detail' incident.code %}" class="font-semibold text-brand hover:underline">{{ incident.code }}</a> · {{ incident.location_label }}</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2 class="panel-title">{% translate "Последние команды" %}</h2></div>
+      <ul class="divide-y divide-slate-100 text-sm" data-command-log>
+        <li class="px-4 py-2 text-slate-500">{% translate "Команд ещё не было." %}</li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="space-y-4">
+    <button type="button" class="robot-estop btn btn-danger h-16 w-full text-base" data-estop>
+      {% icon "power" "w-5 h-5" %}{% translate "АВАРИЙНЫЙ СТОП" %} <kbd class="robot-kbd">Space</kbd>
+    </button>
+
+    <section class="panel">
+      <div class="panel-head"><h2 class="panel-title">{% translate "Управление" %}</h2></div>
+      <div class="space-y-4 p-4">
+        <p class="rounded border border-warn/40 bg-warn-50 px-3 py-2 text-sm text-warn-700" data-block-reason hidden></p>
+        <div class="flex gap-2">
+          <button type="button" class="btn btn-dark flex-1" data-take>{% translate "Взять управление" %}</button>
+          <button type="button" class="btn btn-outline flex-1" data-release hidden>{% translate "Отдать" %}</button>
+        </div>
+
+        <div class="robot-pad grid grid-cols-3 gap-2" data-pad>
+          <button type="button" class="btn btn-outline h-14" data-move="turn-left" aria-label="{% translate 'Поворот влево' %}">↺<kbd class="robot-kbd">Q</kbd></button>
+          <button type="button" class="btn btn-outline h-14" data-move="forward" aria-label="{% translate 'Вперёд' %}">↑<kbd class="robot-kbd">W</kbd></button>
+          <button type="button" class="btn btn-outline h-14" data-move="turn-right" aria-label="{% translate 'Поворот вправо' %}">↻<kbd class="robot-kbd">E</kbd></button>
+          <button type="button" class="btn btn-outline h-14" data-move="left" aria-label="{% translate 'Шаг влево' %}">←<kbd class="robot-kbd">A</kbd></button>
+          <button type="button" class="btn btn-outline h-14" data-move="stop" aria-label="{% translate 'Стоп' %}">■</button>
+          <button type="button" class="btn btn-outline h-14" data-move="right" aria-label="{% translate 'Шаг вправо' %}">→<kbd class="robot-kbd">D</kbd></button>
+          <span></span>
+          <button type="button" class="btn btn-outline h-14" data-move="back" aria-label="{% translate 'Назад' %}">↓<kbd class="robot-kbd">S</kbd></button>
+          <span></span>
+        </div>
+        <p class="text-xs text-slate-500">{% translate "Удерживайте кнопку или клавишу. Отпустили — робот останавливается. При потере связи робот останавливается сам." %}</p>
+
+        <label class="block text-sm">
+          <span class="flex justify-between"><span>{% translate "Скорость" %}</span><span class="font-semibold" data-speed-label></span></span>
+          <input type="range" min="10" max="100" step="10" value="40" class="mt-1 w-full" data-speed>
+        </label>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" class="btn btn-outline btn-sm" data-command="stand_up">{% translate "Встать" %}</button>
+          <button type="button" class="btn btn-outline btn-sm" data-command="stand_down">{% translate "Лечь" %}</button>
+          <button type="button" class="btn btn-outline btn-sm" data-command="recover">{% translate "Подняться" %}</button>
+        </div>
+      </div>
+    </section>
+
+    {% if robot.has_speaker %}
+    <section class="panel">
+      <div class="panel-head"><h2 class="panel-title flex items-center gap-2">{% icon "volume-2" "w-4 h-4" %}{% translate "Объявления" %}</h2></div>
+      <div class="grid gap-2 p-4">
+        {% for clip_id, label in clips.items %}
+        <button type="button" class="btn btn-outline justify-start text-left" data-command="play_clip" data-clip="{{ clip_id }}">{% icon "play" "w-4 h-4" %}{{ label }}</button>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+</div>
+<script src="{% static 'js/robot-control.js' %}" defer></script>
+{% endblock %}

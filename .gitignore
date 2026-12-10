@@ -229,3 +229,6 @@ media/
 
 # ESP32 example: local Wi-Fi and device key
 examples/esp32/**/secrets.h
+
+# Robot bridge settings (contains the robot key)
+robot_bridge/bridge.env

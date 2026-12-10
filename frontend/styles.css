@@ -237,3 +237,9 @@ rect.chart-hit:hover { fill: rgba(37,99,235,.06); stroke: none; }
 .map .robot circle.robot-core { fill: #0F172A; stroke: #60A5FA; stroke-width: 3; }
 .map .robot-path { fill: none; stroke: #60A5FA; stroke-width: 3; stroke-dasharray: 2 8; stroke-linecap: round; }
 .map .robot text { fill: #FFFFFF; font-size: 11px; font-weight: 700; pointer-events: none; }
+
+/* Robot manual control */
+.robot-kbd { @apply ml-1.5 rounded border border-current px-1 py-0.5 text-[10px] font-medium leading-none opacity-50; }
+.robot-pad .btn { @apply text-xl touch-none; }
+.robot-pad .btn.is-held { @apply border-brand bg-brand text-white; }
+.robot-video img.is-stale { @apply opacity-40 grayscale; }

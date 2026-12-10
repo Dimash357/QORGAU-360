@@ -70,11 +70,12 @@ class DemoModeTests(CleanCacheMixin, TestCase):
         event.refresh_from_db()
         self.assertIsNotNone(event.ended_at)
 
-        # Robots are switched off in this release: no demo action, no mission, no page.
-        self.assertEqual(self.act("robot").status_code, 404)
-        self.assertFalse(RobotMission.objects.exists())
-        self.assertEqual(self.client.get("/dispatch/robots/").status_code, 404)
-        self.assertNotContains(self.client.get(reverse("demo")), "/dispatch/robots/")
+        # With robots switched off (the default): no demo action, no mission, no page.
+        with override_settings(ROBOTS_ENABLED=False):
+            self.assertEqual(self.act("robot").status_code, 404)
+            self.assertFalse(RobotMission.objects.exists())
+            self.assertEqual(self.client.get("/dispatch/robots/").status_code, 404)
+            self.assertNotContains(self.client.get(reverse("demo")), "/dispatch/robots/")
 
     def test_never_touches_real_emergency(self):
         real = EmergencyEvent.objects.create(started_by=self.dispatcher, is_drill=False)

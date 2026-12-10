@@ -235,6 +235,15 @@ WORKER_JOBS = [
 ROBOTS_ENABLED = env_bool("ROBOTS_ENABLED", False)
 if ROBOTS_ENABLED:
     WORKER_JOBS.append("apps.robots.services.tick")
+# Manual control through the robot bridge (robot_bridge/).
+# Movement older than this is ignored and the bridge stops the robot.
+ROBOT_TELEOP_TTL_MS = int(os.environ.get("ROBOT_TELEOP_TTL_MS", "600"))
+# The bridge counts as online when it reported within this many seconds.
+ROBOT_ONLINE_SECONDS = int(os.environ.get("ROBOT_ONLINE_SECONDS", "10"))
+# A control session ends when the operator page is silent this long.
+ROBOT_SESSION_IDLE_SECONDS = int(os.environ.get("ROBOT_SESSION_IDLE_SECONDS", "20"))
+# Bridge API requests per minute per robot (it polls ~10/s and sends camera frames).
+ROBOT_RATE_LIMIT_PER_MINUTE = int(os.environ.get("ROBOT_RATE_LIMIT_PER_MINUTE", "3000"))
 
 # Demo mode: demo data, the scenario page and the IoT simulator. Never on in production
 # unless explicitly enabled for a public demo stand.

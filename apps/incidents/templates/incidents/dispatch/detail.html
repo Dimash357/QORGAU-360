@@ -182,10 +182,11 @@
 
     {% if can_manage and robots_enabled %}
     <section class="panel p-4">
-      <h2 class="panel-title">{% translate "Робот (симулятор)" %}</h2>
+      <h2 class="panel-title">{% if robot_mission.robot and not robot_mission.robot.is_simulated %}{% translate "Робот" %}: {{ robot_mission.robot.name }}{% else %}{% translate "Робот (симулятор)" %}{% endif %}</h2>
       {% if robot_mission %}<p class="mt-2 text-sm">{% translate "Статус" %}: <span class="font-semibold">{{ robot_mission.status_label }}</span> <a class="text-brand underline" href="">{% translate "обновить" %}</a></p>{% endif %}
       {% if robot_mission and not robot_mission.stopped_at %}
         <form method="post" action="{% url 'incidents:robot_stop' incident.code %}" class="mt-2" data-busy-form>{% csrf_token %}<button class="btn btn-danger w-full">{% translate "Остановить и отозвать" %}</button></form>
+        {% if robot_mission.robot and not robot_mission.robot.is_simulated %}<a href="{% url 'robots:control' robot_mission.robot.pk %}" class="btn btn-dark mt-2 w-full">{% translate "Управлять роботом" %}</a>{% endif %}
       {% elif not robot_block_reason %}
         <form method="post" action="{% url 'incidents:robot_send' incident.code %}" class="mt-2" data-busy-form data-confirm="{% translate 'Отправить робота? Оператор должен быть рядом с ним.' %}">{% csrf_token %}<button class="btn btn-outline w-full">{% translate "Отправить робота" %}</button></form>
       {% else %}
