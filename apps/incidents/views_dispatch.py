@@ -17,6 +17,7 @@ from apps.campus.maps import build_floor_map, search_index
 from apps.iot.services import floor_devices
 from apps.robots.services import robots_on_floor
 from apps.campus.models import Floor
+from apps.campus.plans.iitu import CODE as IITU_BUILDING_CODE
 from apps.emergency.services import emergency_summary
 
 from . import policies, services
@@ -47,7 +48,11 @@ def _filters(request) -> dict:
 
 def _selected_floor(floor_id):
     floors = list(Floor.objects.select_related("building").order_by("building__code", "number"))
-    selected = next((f for f in floors if f.pk == floor_id), floors[0] if floors else None)
+    default_floor = next(
+        (floor for floor in floors if floor.building.code == IITU_BUILDING_CODE),
+        floors[0] if floors else None,
+    )
+    selected = next((floor for floor in floors if floor.pk == floor_id), default_floor)
     return floors, selected
 
 
